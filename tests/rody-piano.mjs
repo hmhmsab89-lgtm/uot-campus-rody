@@ -16,3 +16,5 @@ console.log('Required DOM IDs present exactly once');
 
 const {cleanTracks,clockTime}=await import('../src/pianoPlaylist.js');assert.equal(clockTime(159.8),'2:39');assert.equal(clockTime(69.5),'1:09');assert.equal(cleanTracks({tracks:[{id:'test',name:'Local track',file:'test.mp3',duration:90},{id:'bad',name:'Bad',file:'../bad.mp3'}]}).length,1);assert.equal((html.match(/id="pianoStop"/g)||[]).length,1);assert(rody.z>39.955&&rody.z<45.8&&rody.x>4.2&&rody.x<10.04);
 console.log('Track manifest, duration formatting and grassy piano location passed');
+
+const {visibleSlots,namedPianoSlots}=await import('../src/pianoPlaylist.js');assert.equal(visibleSlots([],[]).length,3);assert(visibleSlots([],[]).every(x=>x.missing));assert.equal(visibleSlots([{id:'private-interstellar'}],[]).length,2);assert.equal(visibleSlots([],[{id:'local-comptine',duration:36}]).find(x=>x.id==='local-comptine').missing,false);console.log('Named local-only track presets verified');
