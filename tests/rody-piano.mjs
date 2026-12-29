@@ -9,3 +9,7 @@ assert(a.mesh.isSkinnedMesh);assert.equal(a.mesh.name,'Rody | رودي');assert(
 const before=a.mesh.skeleton.bones.map(b=>b.quaternion.toArray().join(','));a.update(1,true,.83);const after=a.mesh.skeleton.bones.map(b=>b.quaternion.toArray().join(','));assert(after.some((b,i)=>b!==before[i]));assert(a.mesh.skeleton.bones.every(b=>b.quaternion.toArray().every(Number.isFinite)));
 const cam=new T.PerspectiveCamera(65,1,.04,150);cam.position.set(rody.x+2.3,1.6,rody.z+2.2);cam.lookAt(rody.x,1.18,rody.z);assert(aimRody(cam,rody));cam.lookAt(rody.x+5,1.7,rody.z+5);assert.equal(aimRody(cam,rody),null);
 console.log('Rody procedural portrait rig, seated piano animation, collision objects and name reticle passed');
+
+const html=(await import('node:fs')).readFileSync(new URL('../index.html',import.meta.url),'utf8');
+for(const id of ['pianoPanel','pianoTracks','pianoStatus','pianoUpload','rodyLabel','performanceName','phone','arcadeCenterTouch'])assert.equal((html.match(new RegExp('id="'+id+'"','g'))||[]).length,1,id);
+console.log('Required DOM IDs present exactly once');
