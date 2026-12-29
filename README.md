@@ -1,4 +1,4 @@
-# UOT Campus | نسخة مرتضى المستقلة
+# UOT Campus | Rody Edition
 
 نسخة تطوير مستقلة لمشروع [Black Zero / blackangiliq](https://github.com/blackangiliq/uot-campus)، مبنية على الإصدار 70b82c1 بإذن المطوّر. المشروع الأصلي لم يتغير. هذه النسخة تضيف القيادة، كاميرا السيارة الحرة، والهاتف الافتراضي.
 
