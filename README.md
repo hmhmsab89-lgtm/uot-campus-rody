@@ -141,6 +141,6 @@ npm run build
 
 ## Campus Phone & آزاد driving camera
 - Tap موبايل or press N while walking to open the simulated phone. Telegram and Instagram are mock apps: no real account, external posting, or API. Camera captures only the game scene. Photos and uploaded files are stored locally in IndexedDB; notes and demo posts use localStorage.
-- The public repository excludes private course materials. Use the Files app to add your own PDFs and images; they stay in your browser. The original creator’s background music is not redistributed; the game retains a silent placeholder for timing.
+- The Files app includes the user-supplied Data Security handout (93 pages), credited to its authors at the University of Technology, along with an in-game page reader. Additional PDFs and images added through the app stay in the browser. The original creator’s background music is not redistributed; the game retains a silent placeholder for timing.
 - While driving, drag the scene or move the mouse for free camera; click the canvas to lock the cursor on desktop. V or the camera button toggles follow/free. E exits the vehicle. Camera orbit does not modify steering.
 - Run `node tests/phone-camera.mjs`, `node tests/vehicles.mjs`, `node tests/campus-drive.mjs`, and `node tests/campus-clock.mjs` for core regression checks.

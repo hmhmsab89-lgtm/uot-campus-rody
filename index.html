@@ -59,12 +59,12 @@
   </div>
   <div id="phone" hidden></div>
   <div id="arcade" hidden>
- <div class="arcade-top"><div><button id="arcadeExit">نزول</button><button id="arcadeReset">إعادة</button><button id="arcadeMute">الصوت شغال</button><button id="arcadeCamera">كامرة حرة</button></div>
+ <div class="arcade-top"><div><button id="arcadeExit">نزول</button><button id="arcadeReset">إعادة</button><button id="arcadeMute">الصوت شغال</button><button id="arcadeCamera">كامرة حرة</button><button id="arcadeCenterTop" title="توسيط الكاميرا (X)">توسيط</button></div>
  <div><button data-arcade-mode="car" class="selected">سيارة</button><button data-arcade-mode="bike">ماطور</button><button id="arcadePractice">حلبة</button><button data-arcade-mode="tag">ألوان / أهداف</button></div></div>
  <span id="arcadeMode">سيارة</span><div id="arcadeMessage" role="status"></div>
  <div id="arcadeSpeed" class="arcade-status"><strong id="arcadeKph">0</strong><small>KM/H</small><span>DRIFT <b id="arcadeDrift">0</b></span></div>
  <div id="arcadeTagScore" class="arcade-status" hidden><strong id="tagPoints">0</strong><small>POINTS</small><span>SHOTS <b id="tagShots">0</b></span></div>
- <div id="arcadeDriveControls" class="arcade-controls"><div class="left"><button data-arcade-key="left">◀</button><button data-arcade-key="right">▶</button></div><div class="right"><button data-arcade-key="drift">هاند بريك</button><button data-arcade-key="back">بريك / R</button><button data-arcade-key="forward">بنزين</button></div></div>
+ <div id="arcadeDriveControls" class="arcade-controls"><div class="left drive-steering"><button data-arcade-key="left" aria-label="لف يسار"><span>◀</span><small>يسار</small></button><button data-arcade-key="right" aria-label="لف يمين"><span>▶</span><small>يمين</small></button></div><div class="right drive-pedals"><button data-arcade-key="drift" aria-label="هاند بريك وتفحيط"><span>↻</span><small>هاند بريك</small></button><button data-arcade-key="back" aria-label="فرامل ورجوع"><span>▣</span><small>بريك / R</small></button><button data-arcade-key="forward" aria-label="بنزين"><span>▲</span><small>بنزين</small></button></div><div class="drive-mobile-tools"><button id="arcadeCameraTouch" aria-label="تبديل الكامرة"><span>◎</span><small>كامرة حرة</small></button><button id="arcadeCenterTouch" aria-label="توسيط الكامرة"><span>↶</span><small>توسيط</small></button><button id="arcadeExitTouch" aria-label="النزول من السيارة"><span>⤓</span><small>نزول</small></button></div></div>
  <div id="arcadeTagControls" class="arcade-controls" hidden><div class="left move"><button data-arcade-key="forward">↑</button><button data-arcade-key="left">←</button><button data-arcade-key="back">↓</button><button data-arcade-key="right">→</button></div><div class="right"><button id="arcadeShoot">لون!</button></div></div>
  <div id="arcadeAim" hidden>+</div><div class="arcade-help">WASD / تحكم • اسحب للنظر • V تبديل الكامرا • E نزول</div>
  </div>

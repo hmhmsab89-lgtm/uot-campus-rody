@@ -14,8 +14,5 @@ UOT-Campus.html
 preview/
 test-results/
 
-# Private study materials and generated handout pages
-/public/phone-handouts/
-/docs/phone-handouts/
 
 node_modules

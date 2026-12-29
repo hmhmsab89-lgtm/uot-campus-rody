@@ -715,7 +715,7 @@ async function init(){
   phone=createPhone({
    onOpen(){showPanel('phone');renderOnce=true},
    onClose(){if(dialog==='phone'){dialog=null;clearKeys();wakeAudio();renderOnce=true}},
-   onMap(){showPanel('mapScreen')},
+   onMap(){showPanel('mapScreen')},onCar(){$('arcadeOpen').click()},
    look(dx,dy){look(dx,dy,true);eye(0,0)},
    capture(){const world=indoor()?inside.scene:scene;if(camera.parent!==world)world.add(camera);if(!indoor())traffic.prepare(camera);renderer.render(world,camera);const c=document.createElement('canvas'),w=game.width,h=game.height;const scale=Math.min(1,1200/Math.max(w,h));c.width=Math.max(1,Math.round(w*scale));c.height=Math.max(1,Math.round(h*scale));c.getContext('2d').drawImage(game,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.87)}
   });

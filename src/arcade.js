@@ -53,7 +53,7 @@ export function createArcade(renderer,{onEnter,onExit,campus}){
  robotGroup.visible=false
  function setMode(m,practiceMode=false){
   if(active&&mode&&mode!=='tag'&&!practice&&parked[mode]){returnSpot=clearExit(state,obstacles(mode),mode)||returnSpot;parked[mode]=state;state.vx=state.vz=0;state.speed=0;models[mode].update(state,0,false)}
-  exitRequested=false;mode=m;practice=practiceMode;orbit={azimuth:0,elevation:.42};freeCamera=m!=='tag';document.body.classList.toggle('drive-free-camera',freeCamera);$('arcadeCamera').hidden=m==='tag';$('arcadeCamera').textContent='كامرة حرة';if(m==='tag'&&document.pointerLockElement===renderer.domElement)document.exitPointerLock();$('arcadeExit').textContent='نزول';$('arcadeMessage').textContent='';$('arcadeMode').textContent=m==='tag'?'تحدي ألوان خيالي':(m==='car'?'سيارة':'ماطور')+(practice?' · حلبة تدريب':' · داخل الجامعة');
+  exitRequested=false;mode=m;practice=practiceMode;orbit={azimuth:0,elevation:.42};freeCamera=m!=='tag';document.body.classList.toggle('drive-free-camera',freeCamera);$('arcadeCamera').hidden=m==='tag';$('arcadeCenterTop').hidden=m==='tag';$('arcadeCamera').textContent='كامرة حرة';$('arcadeCameraTouch').lastElementChild.textContent='كامرة حرة';$('arcadeExitTouch').lastElementChild.textContent='نزول';if(m==='tag'&&document.pointerLockElement===renderer.domElement)document.exitPointerLock();$('arcadeExit').textContent='نزول';$('arcadeMessage').textContent='';$('arcadeMode').textContent=m==='tag'?'تحدي ألوان خيالي':(m==='car'?'سيارة':'ماطور')+(practice?' · حلبة تدريب':' · داخل الجامعة');
   $('arcadeSpeed').hidden=m==='tag';$('arcadeTagScore').hidden=m!=='tag';$('arcadeDriveControls').hidden=m==='tag';$('arcadeTagControls').hidden=m!=='tag';$('arcadeAim').hidden=m!=='tag';keys.clear();practiceSkids.clear();camInit=false;
   if(m==='tag'){sound.stop();state=newVehicleState();camera.parent?.remove(camera);scene.add(camera);pos.set(0,1.65,12);yaw=pitch=0;score=shots=0;for(const r of robots){r.tag=0;r.g.visible=true};$('tagPoints').textContent='0';$('tagShots').textContent='0'}
   else if(practice){state=newVehicleState(-5,25,0);camera.parent?.remove(camera);scene.add(camera);sound.start()}
@@ -67,26 +67,26 @@ export function createArcade(renderer,{onEnter,onExit,campus}){
  function exit(){
   if(!active)return;let dest=returnSpot;
   if(mode!=='tag'&&!practice&&parked[mode]){
-   if(state.speed>.45){exitRequested=true;keys.clear();$('arcadeExit').textContent='يتوقف…';$('arcadeMessage').textContent='السيارة تتوقف قبل النزول';return}
+   if(state.speed>.45){exitRequested=true;keys.clear();$('arcadeExit').textContent='يتوقف…';$('arcadeExitTouch').lastElementChild.textContent='يتوقف…';$('arcadeMessage').textContent='السيارة تتوقف قبل النزول';return}
    dest=clearExit(state,obstacles(mode),mode);
-   if(!dest){exitRequested=false;$('arcadeExit').textContent='نزول';$('arcadeMessage').textContent='حرّك المركبة لمكان أوسع حتى تنزل';return}
+   if(!dest){exitRequested=false;$('arcadeExit').textContent='نزول';$('arcadeExitTouch').lastElementChild.textContent='نزول';$('arcadeMessage').textContent='حرّك المركبة لمكان أوسع حتى تنزل';return}
    parked[mode]=state;state.vx=state.vz=0;state.speed=0;models[mode].update(state,0,false);
   }
   if(document.pointerLockElement===renderer.domElement)document.exitPointerLock();document.body.classList.remove('drive-free-camera');drivePointer=null;
   exitRequested=false;sound.stop();keys.clear();active=false;$('arcade').hidden=true;document.body.classList.remove('arcade-active');renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;onExit(dest);
  }
  function parking(){const near=nearestVehicle(campus.player(),parked,3.2)||nearestVehicle(campus.player(),{car:parked.car})||nearestVehicle(campus.player(),parked);if(near)campus.parkingHint(near,clearExit(near.state,obstacles(near.type),near.type));}
- $('arcadeOpen').onclick=parking;$('arcadeLaunch').onclick=parking;$('arcadeExit').onclick=exit;
+ $('arcadeOpen').onclick=parking;$('arcadeLaunch').onclick=parking;$('arcadeExit').onclick=exit;$('arcadeExitTouch').onclick=exit;
  $('arcadeReset').onclick=()=>{if(mode!=='tag'&&!practice){$('arcadeMessage').textContent='انزل أولاً، ثم اركب المركبة من الحرم';return}setMode(mode,practice)};
  $('arcadeMute').onclick=()=>{$('arcadeMute').textContent=sound.toggle()?'الصوت شغال':'الصوت صامت'};
- function toggleCamera(){if(!active||mode==='tag')return;freeCamera=!freeCamera;orbit={azimuth:0,elevation:.42};document.body.classList.toggle('drive-free-camera',freeCamera);$('arcadeCamera').textContent=freeCamera?'كامرة حرة':'كامرة تتبع';if(!freeCamera&&document.pointerLockElement===renderer.domElement)document.exitPointerLock()}
- $('arcadeCamera').onclick=toggleCamera;
+ function toggleCamera(){if(!active||mode==='tag')return;freeCamera=!freeCamera;orbit={azimuth:0,elevation:.42};document.body.classList.toggle('drive-free-camera',freeCamera);$('arcadeCamera').textContent=freeCamera?'كامرة حرة':'كامرة تتبع';$('arcadeCameraTouch').lastElementChild.textContent=freeCamera?'كامرة حرة':'كامرة تتبع';if(!freeCamera&&document.pointerLockElement===renderer.domElement)document.exitPointerLock()}
+ $('arcadeCamera').onclick=toggleCamera;$('arcadeCameraTouch').onclick=toggleCamera;function centerCamera(){orbit={azimuth:0,elevation:.42};camInit=false} $('arcadeCenterTop').onclick=centerCamera;$('arcadeCenterTouch').onclick=centerCamera;
 
  for(const b of document.querySelectorAll('[data-arcade-mode]'))b.onclick=()=>{const next=b.dataset.arcadeMode;if(next!=='tag'&&!practice&&mode!=='tag'&&next!==mode){$('arcadeMessage').textContent='انزل من المركبة الحالية واركب الثانية';return}if(next==='tag'){if(!practice&&mode!=='tag'&&state.speed>.45){$('arcadeMessage').textContent='أوقف السيارة قبل تبديل الوضع';return}setMode(next)}else if(practice||mode==='tag'){setMode(next,true)}else return};
  $('arcadePractice').onclick=()=>{if(!practice&&mode!=='tag'&&state.speed>.45){$('arcadeMessage').textContent='أوقف السيارة قبل دخول الحلبة';return}setMode(mode==='bike'?'bike':'car',true)}
  for(const b of document.querySelectorAll('[data-arcade-key]')){b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);keys.add(b.dataset.arcadeKey);b.classList.add('held')};for(const e of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(e,()=>{keys.delete(b.dataset.arcadeKey);b.classList.remove('held')})}
  const controls={KeyW:'forward',ArrowUp:'forward',KeyS:'back',ArrowDown:'back',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',Space:'drift'}
- window.addEventListener('keydown',e=>{if(!active)return;e.stopImmediatePropagation();const k=controls[e.code];if(k){e.preventDefault();keys.add(k)}if(e.code==='KeyV'&&!e.repeat)toggleCamera();if(e.code==='Escape'||(e.code==='KeyE'&&mode!=='tag'&&!e.repeat))exit();if(e.code==='KeyE'&&mode==='tag'&&!e.repeat)shoot()},true)
+ window.addEventListener('keydown',e=>{if(!active)return;e.stopImmediatePropagation();const k=controls[e.code];if(k){e.preventDefault();keys.add(k)}if(e.code==='KeyV'&&!e.repeat)toggleCamera();if(e.code==='KeyX'&&!e.repeat)centerCamera();if(e.code==='Escape'||(e.code==='KeyE'&&mode!=='tag'&&!e.repeat))exit();if(e.code==='KeyE'&&mode==='tag'&&!e.repeat)shoot()},true)
  window.addEventListener('keyup',e=>{const k=controls[e.code];if(k)keys.delete(k)},true);window.addEventListener('blur',()=>keys.clear())
  let pointer=null;const canvas=renderer.domElement;
  // Mobile drag, desktop mouse lock (on click), and unlocked desktop movement.
