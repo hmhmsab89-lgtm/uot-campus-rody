@@ -144,3 +144,6 @@ npm run build
 - The Files app includes the user-supplied Data Security handout (93 pages), credited to its authors at the University of Technology, along with an in-game page reader. Additional PDFs and images added through the app stay in the browser. The original creator’s background music is not redistributed; the game retains a silent placeholder for timing.
 - While driving, drag the scene or move the mouse for free camera; click the canvas to lock the cursor on desktop. V or the camera button toggles follow/free. E exits the vehicle. Camera orbit does not modify steering.
 - Run `node tests/phone-camera.mjs`, `node tests/vehicles.mjs`, `node tests/campus-drive.mjs`, and `node tests/campus-clock.mjs` for core regression checks.
+
+## Rody Piano
+The new seated Rody avatar beside Yusuf is modeled with procedural character geometry; no personal portrait is in the repository. Aim at Rody for his name, then interact nearby to select an original piano vignette or add an authorized local MP3/WAV. Imported tracks remain in the player's browser. Two original procedural piano tracks are included; their source is `scripts/compose-rody-piano.py`.

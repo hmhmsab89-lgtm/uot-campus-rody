@@ -24,10 +24,11 @@ const clothes = [
   [0x202e49, 0x97b5d1, 0xb87e62, 0x241e20, 0xeae5dc, 1.012],
   [0x202e49, 0x98b8d8, 0xe4a383, 0xb3b0bd, 0xeae5dc, .954],
   [0xdc3336, 0x233248, 0xbc835c, 0x37251e, 0xeae5dc, .984],
-  [0x202e49, 0x91aece, 0x97553a, 0x24191a, 0xeae5dc, 1.018]
+  [0x202e49, 0x91aece, 0x97553a, 0x24191a, 0xeae5dc, 1.018],
+  [0x141518, 0x202124, 0xd39a79, 0x211a18, 0x17181b, .965] // Rody: black suit, wavy dark hair, full beard
 ]
-const karrar=15, taiba=16, hoodie=17, ahmed=18
-export const studentLooks = Object.freeze({karrar,taiba,hoodie,ahmed})
+const karrar=15, taiba=16, hoodie=17, ahmed=18, rody=19
+export const studentLooks = Object.freeze({karrar,taiba,hoodie,ahmed,rody})
 const veiled = [3,4,9,13,taiba]
 const feminine = style => veiled.includes(style) || style===10
 const geometries = new Map()
@@ -76,8 +77,8 @@ function characterMaterial(){
     g.translate((style%4)*256+128,Math.floor(style/4)*256+128)
     g.fillStyle='#'+skin.toString(16);g.fillRect(-128,-128,256,256)
     const warm=feminine(style), elder=style>=6&&style<=8
-    const beard=[1,5,11,14,karrar,ahmed].includes(style)
-    const brown=style===karrar?'#2c1e1c':warm?'#432721':'#392820'
+    const beard=[1,5,11,14,karrar,ahmed,rody].includes(style)
+    const brown=style===rody?'#261c1b':style===karrar?'#2c1e1c':warm?'#432721':'#392820'
     function glow(x,y,w,h,color){
       g.save();g.translate(x,y);g.scale(w,h)
       const grad=g.createRadialGradient(0,0,0,0,0,1)
@@ -118,7 +119,7 @@ function characterMaterial(){
       arc(-13,6,1,13,13,6,'#652f215f',1.3)
       if(elder) arc(-12,9,0,16,16,8,'#6b382641',1.5)
       g.restore()
-      const arch=warm?10:6+(style%3)
+      const arch=style===rody?12:warm?10:6+(style%3)
       g.beginPath();g.moveTo(12,-13)
       g.quadraticCurveTo(27,-17-arch,42,-17-arch*.43)
       g.lineTo(56,-11);g.quadraticCurveTo(44,-20,13,-10)
@@ -171,7 +172,7 @@ function characterMaterial(){
 function buildStudent(style, material) {
   const [shirt, pants, skin, hair, shoe, scale] = clothes[style]
   const scarf = veiled.includes(style), woman = feminine(style)
-  const suit = style>=6 && style<=10
+  const suit = (style>=6 && style<=10)||style===rody
   const cs = style===karrar || style===taiba || style===ahmed
   const jacket = style===karrar || style===hoodie || style===ahmed
   const tee = style===11 || style===14 || jacket
@@ -341,7 +342,7 @@ function buildStudent(style, material) {
       }
     }
     if(suit){
-      form(arm,0xeeeae1,[[.846,.035,.039,0,a],[.87,.036,.042,0,a]],10)
+      form(arm,style===rody?0x1b1b1d:0xeeeae1,[[.846,.035,.039,0,a],[.87,.036,.042,0,a]],10)
       for(let i=0;i<3;i++)oval(arm,0x393539,a+.037*s,.874+.017*i,-.007,.003,.005,.005,6)
     }
     if (s === 1 && !long) {
@@ -368,7 +369,7 @@ function buildStudent(style, material) {
     [1.449,.202,.099],[1.488,.089,.08,.004]
   ],cs?24:16,undefined,false,cs)
   form(neck, skin, [[1.435,.068,.069],[1.529,.058,.061,0,0,.63],[1.596,.066,.069]])
-  const inset = style===8 ? 0x23242e : style===7 ? 0xf0dbbe : 0xf5f3ed
+  const inset = style===rody?0x101112:style===8 ? 0x23242e : style===7 ? 0xf0dbbe : 0xf5f3ed
   if(!scarf&&!cs)form(chest, suit?inset:shirt, [[1.456,.084,.091],[tee?1.476:1.51,.079,.081]],16)
   if (suit) {
     const trim = new THREE.Color(shirt).multiplyScalar(1.37).getHex()
@@ -377,7 +378,7 @@ function buildStudent(style, material) {
       [1.146,.009,.006,.125],[1.293,.053,.011,.136],
       [1.401,.082,.015,.124],[1.464,.069,.023,.094],[1.492,.043,.014,.071]
     ],12,(p,t)=>{p[2]-=.019*sin(t)**2})
-    if(!woman){
+    if(!woman&&style!==rody){
       form(chest,tie,[[1.15,.006,.004,.135],[1.253,.023,.006,.149],
         [1.335,.022,.012,.149],[1.432,.013,.017,.134],[1.48,.014,.018,.099]],8)
       form(chest,tie,[[1.445,.012,.008,.13],[1.476,.022,.016,.115],
@@ -397,7 +398,7 @@ function buildStudent(style, material) {
         (p,t)=>{p[2]-=s*sin(t)*.038})
     }
     for(const y of [1.113,1.024])oval(trunk,0x242129,0,y,.13,.008,.008,.005)
-    oval(chest,style===7?0xf1bf62:0xa2a29e,.115,1.427,.118,.011,.011,.004)
+    if(style!==rody)oval(chest,style===7?0xf1bf62:0xa2a29e,.115,1.427,.118,.011,.011,.004)
     if(style===8)form(chest,0x623533,[[1.338,.03,.008,.108,.14],
       [1.364,.025,.008,.106,.14],[1.377,.004,.006,.095,.151]],8)
     form(chest,trim,[[1.331,.035,.011,.094,.136],[1.343,.035,.014,.094,.136]],8,
@@ -595,7 +596,7 @@ function buildStudent(style, material) {
   } else {
     const fade=style===11 || style===14 || style===karrar
     const comb=style===6||style===8
-    const curls=style===1||style===12||style===karrar
+    const curls=style===1||style===12||style===karrar||style===rody
     form(head,hair, [
       [fade?1.595:1.565,.065,.081,-.007,0,fade?2.8:.72],[1.623,.086,.107,-.004,0,fade?2:1],
       [1.67,.09,.112,-.003],[1.725,.082,.101],
@@ -612,6 +613,7 @@ function buildStudent(style, material) {
       if (i>2 && style===2) p[1] -= .012
       if (i>1 && style===1) p[1] += .008*sin(3*t)+.011
       if (i>1 && style===5) p[1] += .01*sin(t-.56)
+      if(style===rody&&i>1){p[1]+=.035*Math.max(0,1-i/7)+.012*sin(6*t+2*i);p[0]*=1.09;p[2]*=1.06}
     })
     if(style===10){
       for(let i=-6;i<=6;i++){
@@ -647,7 +649,10 @@ function buildStudent(style, material) {
         })
       }
     }
-    if(style===1 || style===5 || style===11 || style===14 || style===karrar) {
+    if(style===rody){
+      for(let i=0;i<13;i++){const t=TAU*i/13;oval(head,i%3===0?0x292120:hair,.070*sin(t),1.751+.014*cos(3*t),.061*cos(t),.041,.034,.045,10)}
+    }
+    if(style===1 || style===5 || style===11 || style===14 || style===karrar || style===rody) {
       form(head,hair,[[1.509,.039,.04,.062],[1.525,.056,.066,.043],
         [1.55,.069,.081,.029],[1.593,.079,.077,.01]],18,(p,t,i) => {
         if(i===3) p[1]-=.05*Math.max(0,cos(t))
@@ -664,6 +669,24 @@ function buildStudent(style, material) {
   geo.computeVertexNormals()
   geometries.set(style,geo)
   return bind(geo)
+}
+
+// Original Rody likeness uses the game's own procedural rig and atlas; no portrait is stored.
+export function createRodyPianist(){
+ const person=buildStudent(rody,characterMaterial()),{mesh,hip,chest,head,limbs}=person;
+ mesh.name='Rody | رودي';mesh.castShadow=true;hip.position.y=.585;
+ const worldTarget=new THREE.Vector3(),target=new THREE.Vector3(),dir=new THREE.Vector3(),bend=new THREE.Vector3(),elbow=new THREE.Vector3(),armDir=new THREE.Vector3();
+ for(const {s,thigh,calf,foot} of limbs){thigh.rotation.set(-1.47,-s*.08,0);calf.rotation.x=1.57;foot.rotation.x=-thigh.rotation.x-calf.rotation.x;foot.rotation.y=s*.12}
+ function update(t,playing,beat=0){
+  const phase=playing?beat:t*.3;chest.rotation.set(.06+.018*sin(phase*2.4),.026*sin(phase*.9),.014*cos(phase*1.2));head.rotation.set(.23+.026*sin(phase*2.0),.11*sin(phase*.67),.019*cos(phase));mesh.parent?.updateMatrixWorld(true);mesh.updateMatrixWorld(true);
+  for(const {s,upper,arm} of limbs){
+   const px=s*(.18+.075*sin(phase*2.1+s)),py=.84+(playing?.018*Math.max(0,sin(phase*PI*3+s)):0),pz=.435+.025*cos(phase*1.6+s);
+   worldTarget.set(px,py,pz);mesh.parent?mesh.parent.localToWorld(worldTarget):mesh.localToWorld(worldTarget);target.copy(worldTarget);chest.worldToLocal(target);
+   dir.copy(target).sub(upper.position);const l1=arm.position.length(),l2=.286,d=clamp(dir.length(),.11,l1+l2-.003);dir.normalize();const along=(l1*l1+d*d-l2*l2)/(2*d);bend.set(s*.32,-.92,-.27).addScaledVector(dir,-bend.dot(dir)).normalize();elbow.copy(upper.position).addScaledVector(dir,along).addScaledVector(bend,Math.sqrt(Math.max(0,l1*l1-along*along)));
+   upper.quaternion.setFromUnitVectors(arm.position.clone().normalize(),elbow.clone().sub(upper.position).normalize());armDir.copy(target).sub(elbow).normalize().applyQuaternion(upper.quaternion.clone().invert());arm.quaternion.setFromUnitVectors(new THREE.Vector3(s*.004,-.286,.008).normalize(),armDir);
+  }
+ }
+ return {mesh,update};
 }
 
 // Bend the existing character rig into a study pose, then bake it only once

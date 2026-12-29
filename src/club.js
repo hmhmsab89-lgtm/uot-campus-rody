@@ -1,8 +1,10 @@
 import {createPeople} from './people.js'
 import {createCats} from './cats.js'
 import {createYousef} from './yousef.js'
+import {createRody} from './rodyAvatar.js'
 import {createMurtadha} from './murtadha.js'
-import {yousef,murtadha} from './layout.js'
+import {yousef,murtadha,rody} from './layout.js'
+import {createPianoPlaylist} from './pianoPlaylist.js'
 import {createTerminal} from './terminal.js'
 
 const $=id=>document.getElementById(id)
@@ -16,7 +18,7 @@ function audience(scene){
   const people=createPeople(scene)
   let dt=0,listen=false,clock=0
   for(const [style,x,z,X,Z,delay] of [
-    [11,4.41,39.1,6.18,39.51,.12],
+    [11,4.41,39.1,5.35,40.75,.12],
     [4,8.86,44.84,8.27,42.58,.5],
     [3,15.03,38.53,8.62,38.59,.66],
     [0,11.09,44.34,9.58,41.24,.81]
@@ -45,6 +47,7 @@ function audience(scene){
 const record='uot.campus.break.v1'
 export function createClub({scene,blocks,solid,sound,player,notice,show,close,refresh}){
   const guitar=createYousef(scene,yousef)
+  const pianist=createRody(scene,solid)
   solid(yousef.x+.06,yousef.z-.04,.7,.67)
   const desk=createMurtadha(scene,murtadha,solid)
   const crowd=audience(scene)
@@ -69,6 +72,7 @@ export function createClub({scene,blocks,solid,sound,player,notice,show,close,re
       radar=access&&state.radar===true
     }catch{}
   }
+  const playlist=createPianoPlaylist({sound,show,close,notice,onSelected(name){$('performanceName').textContent='رودي · '+name;start()}})
   function stop(){
     sound.silence()
     position=null;arrived=false;clock=-1
@@ -99,7 +103,7 @@ export function createClub({scene,blocks,solid,sound,player,notice,show,close,re
         $('songLine').style.transform='scaleX('+clamp(position/sound.duration)+')'
       }
     }
-    if(d<38)guitar(position??t,position!=null)
+    if(d<38){guitar(position??t,position!=null);pianist.update(t,position!=null,position??0)}
     if(distance(p,murtadha)<36)desk(t)
     crowd(t,dt,position!=null,position??0)
     cats.update(t,dt,p)
@@ -108,6 +112,7 @@ export function createClub({scene,blocks,solid,sound,player,notice,show,close,re
     const p=player
     if(p.x>murtadha.x+.96&&Math.abs(p.z-murtadha.z)<1.43&&distance(p,murtadha)<3.22&&facing(p,murtadha)>.37)
       return {kind:'deskTech',label:'خدمات مرتضى'}
+    if(distance(p,rody)<3.6&&facing(p,rody)>.62&&(distance(p,yousef)>3.6||facing(p,rody)>facing(p,yousef)+.04))return {kind:"pianist",label:"اختيار مقطوعة · رودي"}
     const cat=cats.nearest(p)
     if(cat&&(p.pitch<-.34||distance(p,yousef)>3.6))return {kind:'cat',cat,label:'دلّل '+cat.name}
     if(distance(p,yousef)<3.6&&facing(p,yousef)>.42)
@@ -117,6 +122,7 @@ export function createClub({scene,blocks,solid,sound,player,notice,show,close,re
   function use(action){
     if(action.kind==='deskTech')return terminal.open()
     if(action.kind==='guitar')return start()
+    if(action.kind==='pianist')return playlist.open()
     const c=action.cat
     const met=seen.has(c.id)
     cats.pet(c);sound.purr(c.id)
@@ -127,7 +133,7 @@ export function createClub({scene,blocks,solid,sound,player,notice,show,close,re
     stop();access=radar=false;seen.clear();terminal.reset()
     try{localStorage.removeItem(record)}catch{}
   }
-  return {load,update,nearby,use,stop,reset,
+  return {load,update,nearby,use,stop,reset,aimRody:camera=>pianist.aim(camera),
     get extras(){return access||seen.size>0},
     get radarActive(){return radar},
     get dots(){return radar?cats.cats.filter(c=>!seen.has(c.id)):null},

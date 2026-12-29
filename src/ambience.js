@@ -1,14 +1,19 @@
-import guitarFile from './assets/yousef.mp3?inline'
+import pianoFile from './assets/rody-piano.mp3?inline'
+import eveningFile from './assets/rody-piano-evening.mp3?inline'
 import catFile from './assets/cat.mp3?inline'
 
-// Both original recordings live in the standalone build. Decode once using
+// Original procedural piano vignette and game cat effect. Decode once using
 // the same context as the campus soundscape, after the start gesture.
 export function createAmbience() {
   let ctx, master, noise, wind, road, tyres, water
-  let guitar,meow,track,volume,pan,cry
+  let piano,meow,track,volume,pan,cry,performanceRevision=0
   async function decode(file){
     const data=await (await fetch(file)).arrayBuffer()
     return ctx.decodeAudioData(data)
+  }
+  async function setPerformance(source){
+    if(!ctx)resume();if(!ctx)return false;const rev=++performanceRevision;
+    try{const b=source==='garden'?await decode(pianoFile):source==='evening'?await decode(eveningFile):source instanceof Blob?await ctx.decodeAudioData(await source.arrayBuffer()):null;if(!b||rev!==performanceRevision)return false;silence();piano=b;return true}catch{return false}
   }
   function silence(){
     if(!track)return
@@ -17,9 +22,9 @@ export function createAmbience() {
     old.stop(ctx.currentTime+.1);track=null
   }
   function concert(offset,level,direction){
-    if(!active()||!guitar||offset==null||offset>=guitar.duration){silence();return}
+    if(!active()||!piano||offset==null||offset>=piano.duration){silence();return}
     if(!track){
-      track=ctx.createBufferSource();track.buffer=guitar
+      track=ctx.createBufferSource();track.buffer=piano
       pan=ctx.createStereoPanner();volume=ctx.createGain()
       volume.gain.value=0
       track.connect(volume).connect(pan).connect(master)
@@ -76,7 +81,7 @@ export function createAmbience() {
         master = ctx.createGain()
         master.gain.value = 0
         master.connect(ctx.destination)
-        decode(guitarFile).then(b=>{guitar=b}).catch(()=>console.warn('Guitar unavailable'))
+        decode(pianoFile).then(b=>{if(!performanceRevision)piano=b}).catch(()=>console.warn('Piano unavailable'))
         decode(catFile).then(b=>{meow=b}).catch(()=>console.warn('Cat sound unavailable'))
         noise = ctx.createBuffer(1,ctx.sampleRate*3,ctx.sampleRate)
         const samples = noise.getChannelData(0)
@@ -196,9 +201,9 @@ export function createAmbience() {
     envelope(o,t,kind==='duck'?.021:.072,.004,.153,0)
     o.start(t);o.stop(t+.16)
   }
-  return {resume,mute,update,door,impact,effect,concert,purr,silence,
-    get duration(){return guitar?.duration??25.6},
+  return {resume,mute,update,door,impact,effect,concert,purr,silence,setPerformance,
+    get duration(){return piano?.duration??25.6},
     get performing(){return !!track},
-    get ready(){return !!(guitar&&meow)}
+    get ready(){return !!(piano&&meow)}
   }
 }

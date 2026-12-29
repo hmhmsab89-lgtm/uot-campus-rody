@@ -44,9 +44,10 @@ const spawnPoints=[
   [10.44,39.11,-2.126,-.18],
   [-.84,17.53,-1.41,-.18],
   [11.05,35.96,Math.PI,-.57],
-  [21.45,-12.16,-.17,-.05]
+  [21.45,-12.16,-.17,-.05],
+  [9.35,40.55,-1.12,-.10]
 ]
-const entryLinks=new Map([['#gate',4],['#cafe',5],['#maintenance',6],['#side-gate',7],['#cs',9],['#fountain',10],['#court',11],['#walkway',12],['#garden',13],['#yousef',14],['#murtadha',15],['#cats',16],['#alley',17]])
+const entryLinks=new Map([['#gate',4],['#cafe',5],['#maintenance',6],['#side-gate',7],['#cs',9],['#fountain',10],['#court',11],['#walkway',12],['#garden',13],['#yousef',14],['#murtadha',15],['#cats',16],['#alley',17],['#rody',18]])
 const tasks=[
   {x:0,z:2.9,y:1.12,title:'ادخل كلية علوم الحاسوب'},
   {x:11.67,z:18,y:2.53,title:'اكتشف نافورة الحديقة'},
@@ -155,7 +156,7 @@ function use(){
   const action=interaction()
   if(!action)return
   if(action.kind==='ride')return arcade.enter(action.type)
-  if(['cat','guitar','deskTech'].includes(action.kind))return club.use(action)
+  if(['cat','guitar','deskTech','pianist'].includes(action.kind))return club.use(action)
   if(action.student)return pranks.chat(action.student)
   if(action.kind){
     showPanel('campusTalk')
@@ -353,6 +354,7 @@ function hud(){
       lastYaw=p.yaw
     }
     lastMap=elapsed
+    const nameplate=$('rodyLabel'),marker=active&&!indoor()?club.aimRody(camera):null;nameplate.hidden=!marker;if(marker){nameplate.style.left=`${marker.x*100}%`;nameplate.style.top=`${marker.y*100}%`}
     const action=interaction()
     const button=$('use')
     if(button.hidden===!!action)button.hidden=!action
