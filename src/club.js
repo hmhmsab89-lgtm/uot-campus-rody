@@ -8,6 +8,7 @@ import {createPianoPlaylist} from './pianoPlaylist.js'
 import {createTerminal} from './terminal.js'
 
 const $=id=>document.getElementById(id)
+const stamp=n=>Math.floor(Math.max(0,n)/60)+':'+String(Math.floor(Math.max(0,n)%60)).padStart(2,'0')
 const clamp=(n,lo=0,hi=1)=>Math.max(lo,Math.min(hi,n))
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 const facing=(p,s)=>((s.x-p.x)*Math.sin(p.yaw)-(s.z-p.z)*Math.cos(p.yaw))/Math.max(distance(p,s),.01)
@@ -72,7 +73,7 @@ export function createClub({scene,blocks,solid,sound,player,notice,show,close,re
       radar=access&&state.radar===true
     }catch{}
   }
-  const playlist=createPianoPlaylist({sound,show,close,notice,onSelected(name){$('performanceName').textContent='رودي · '+name;start()}})
+  const playlist=createPianoPlaylist({sound,show,close,notice,onSelected(name){$('performanceName').textContent='رودي · '+name;start()},onStop(){stop();arrived=true;notice('تم إيقاف العزف')}})
   function stop(){
     sound.silence()
     position=null;arrived=false;clock=-1
@@ -84,26 +85,26 @@ export function createClub({scene,blocks,solid,sound,player,notice,show,close,re
     $('musicCard').hidden=false
   }
   function update(t,dt,active,muted){
-    const p=player,d=distance(p,yousef)
-    if(active&&d<5.15&&!arrived)start()
+    const p=player,d=distance(p,rody)
+    if(active&&Math.min(d,distance(p,yousef))<5.15&&!arrived)start()
     if(d>11.5&&arrived)stop()
     if(position!=null){
       position+=dt
       if(position>=sound.duration){
         stop();arrived=true
       }else{
-        const pan=((yousef.x-p.x)*Math.cos(p.yaw)+(yousef.z-p.z)*Math.sin(p.yaw))/Math.max(d,1)
+        const pan=((rody.x-p.x)*Math.cos(p.yaw)+(rody.z-p.z)*Math.sin(p.yaw))/Math.max(d,1)
         const level=clamp((11.5-d)/8.8)
         sound.concert(position,level*level,pan*.8)
         const next=Math.floor(position)
         if(clock!==next){
-          $('songTime').textContent=muted?'الصوت مكتوم':'0:'+String(next).padStart(2,'0')+' / 0:'+Math.round(sound.duration)
+          $('songTime').textContent=muted?'الصوت مكتوم':stamp(next)+' / '+stamp(sound.duration)
           clock=next
         }
         $('songLine').style.transform='scaleX('+clamp(position/sound.duration)+')'
       }
     }
-    if(d<38){guitar(position??t,position!=null);pianist.update(t,position!=null,position??0)}
+    if(d<38){guitar(position??t,position!=null);pianist.update(t,position!=null,position??0,position!=null?sound.performanceMotion(position):0)}
     if(distance(p,murtadha)<36)desk(t)
     crowd(t,dt,position!=null,position??0)
     cats.update(t,dt,p)

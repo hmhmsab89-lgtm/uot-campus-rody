@@ -10,7 +10,7 @@ export const fenceSections=[
   [gate.z+gate.width/2,95]
 ]
 export const yousef=Object.freeze({x:7.55,z:40.9,yaw:2.13})
-export const rody=Object.freeze({x:6.65,z:39.23,yaw:2.13})
+export const rody=Object.freeze({x:6.25,z:41.65,yaw:2.13})
 export const murtadha=Object.freeze({x:-3.46,z:17.1,yaw:Math.PI/2})
 export const cafe=Object.freeze({x:15.45,z:-19.44,y:1.23})
 export const technician=Object.freeze({x:3.1,z:30.54,y:1.29})

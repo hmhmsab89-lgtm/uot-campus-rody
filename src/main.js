@@ -45,7 +45,7 @@ const spawnPoints=[
   [-.84,17.53,-1.41,-.18],
   [11.05,35.96,Math.PI,-.57],
   [21.45,-12.16,-.17,-.05],
-  [9.35,40.55,-1.12,-.10]
+  [9.65,39.95,-2.04,-.12]
 ]
 const entryLinks=new Map([['#gate',4],['#cafe',5],['#maintenance',6],['#side-gate',7],['#cs',9],['#fountain',10],['#court',11],['#walkway',12],['#garden',13],['#yousef',14],['#murtadha',15],['#cats',16],['#alley',17],['#rody',18]])
 const tasks=[

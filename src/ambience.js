@@ -30,8 +30,15 @@ export function createAmbience() {
       track.connect(volume).connect(pan).connect(master)
       track.start(0,offset)
     }
-    volume.gain.setTargetAtTime(level*1.95,ctx.currentTime,.068)
+    volume.gain.setTargetAtTime(level*.9,ctx.currentTime,.068)
     pan.pan.setTargetAtTime(direction,ctx.currentTime,.06)
+  }
+  // Measure only overall energy/transients of the selected recording. No melody or notes are reconstructed.
+  function performanceMotion(offset){
+    if(!piano||!Number.isFinite(offset))return 0;
+    const data=piano.getChannelData(0),sr=piano.sampleRate,center=Math.floor(offset*sr),span=Math.floor(sr*.045),stride=Math.max(1,Math.floor(span/48));
+    function rms(start,end){let sum=0,n=0;for(let i=Math.max(0,start);i<Math.min(end,data.length);i+=stride){sum+=data[i]*data[i];n++}return n?Math.sqrt(sum/n):0}
+    const now=rms(center-span,center+span),prev=rms(center-span*3,center-span);return Math.min(1,Math.max(0,now*3.4+Math.max(0,now-prev)*6.5));
   }
   function purr(id){
     if(!active()||!meow)return
@@ -201,7 +208,7 @@ export function createAmbience() {
     envelope(o,t,kind==='duck'?.021:.072,.004,.153,0)
     o.start(t);o.stop(t+.16)
   }
-  return {resume,mute,update,door,impact,effect,concert,purr,silence,setPerformance,
+  return {resume,mute,update,door,impact,effect,concert,purr,silence,setPerformance,performanceMotion,
     get duration(){return piano?.duration??25.6},
     get performing(){return !!track},
     get ready(){return !!(piano&&meow)}

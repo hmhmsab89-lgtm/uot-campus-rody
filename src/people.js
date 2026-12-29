@@ -674,13 +674,13 @@ function buildStudent(style, material) {
 // Original Rody likeness uses the game's own procedural rig and atlas; no portrait is stored.
 export function createRodyPianist(){
  const person=buildStudent(rody,characterMaterial()),{mesh,hip,chest,head,limbs}=person;
- mesh.name='Rody | رودي';mesh.castShadow=true;hip.position.y=.585;
+ mesh.name='Rody | رودي';mesh.castShadow=true;hip.position.y=.545;
  const worldTarget=new THREE.Vector3(),target=new THREE.Vector3(),dir=new THREE.Vector3(),bend=new THREE.Vector3(),elbow=new THREE.Vector3(),armDir=new THREE.Vector3();
  for(const {s,thigh,calf,foot} of limbs){thigh.rotation.set(-1.47,-s*.08,0);calf.rotation.x=1.57;foot.rotation.x=-thigh.rotation.x-calf.rotation.x;foot.rotation.y=s*.12}
- function update(t,playing,beat=0){
+ function update(t,playing,beat=0,pulse=0){
   const phase=playing?beat:t*.3;chest.rotation.set(.06+.018*sin(phase*2.4),.026*sin(phase*.9),.014*cos(phase*1.2));head.rotation.set(.23+.026*sin(phase*2.0),.11*sin(phase*.67),.019*cos(phase));mesh.parent?.updateMatrixWorld(true);mesh.updateMatrixWorld(true);
   for(const {s,upper,arm} of limbs){
-   const px=s*(.18+.075*sin(phase*2.1+s)),py=.84+(playing?.018*Math.max(0,sin(phase*PI*3+s)):0),pz=.435+.025*cos(phase*1.6+s);
+   const px=s*(.18+.075*sin(phase*2.1+s)),py=.837+(playing?.025*(.25+.75*pulse)*Math.max(0,sin(phase*PI*3+s)):0),pz=.435+.025*cos(phase*1.6+s);
    worldTarget.set(px,py,pz);mesh.parent?mesh.parent.localToWorld(worldTarget):mesh.localToWorld(worldTarget);target.copy(worldTarget);chest.worldToLocal(target);
    dir.copy(target).sub(upper.position);const l1=arm.position.length(),l2=.286,d=clamp(dir.length(),.11,l1+l2-.003);dir.normalize();const along=(l1*l1+d*d-l2*l2)/(2*d);bend.set(s*.32,-.92,-.27).addScaledVector(dir,-bend.dot(dir)).normalize();elbow.copy(upper.position).addScaledVector(dir,along).addScaledVector(bend,Math.sqrt(Math.max(0,l1*l1-along*along)));
    upper.quaternion.setFromUnitVectors(arm.position.clone().normalize(),elbow.clone().sub(upper.position).normalize());armDir.copy(target).sub(elbow).normalize().applyQuaternion(upper.quaternion.clone().invert());arm.quaternion.setFromUnitVectors(new THREE.Vector3(s*.004,-.286,.008).normalize(),armDir);

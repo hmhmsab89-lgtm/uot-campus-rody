@@ -13,3 +13,6 @@ console.log('Rody procedural portrait rig, seated piano animation, collision obj
 const html=(await import('node:fs')).readFileSync(new URL('../index.html',import.meta.url),'utf8');
 for(const id of ['pianoPanel','pianoTracks','pianoStatus','pianoUpload','rodyLabel','performanceName','phone','arcadeCenterTouch'])assert.equal((html.match(new RegExp('id="'+id+'"','g'))||[]).length,1,id);
 console.log('Required DOM IDs present exactly once');
+
+const {cleanTracks,clockTime}=await import('../src/pianoPlaylist.js');assert.equal(clockTime(159.8),'2:39');assert.equal(clockTime(69.5),'1:09');assert.equal(cleanTracks({tracks:[{id:'test',name:'Local track',file:'test.mp3',duration:90},{id:'bad',name:'Bad',file:'../bad.mp3'}]}).length,1);assert.equal((html.match(/id="pianoStop"/g)||[]).length,1);assert(rody.z>39.955&&rody.z<45.8&&rody.x>4.2&&rody.x<10.04);
+console.log('Track manifest, duration formatting and grassy piano location passed');
