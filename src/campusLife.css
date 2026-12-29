@@ -1,0 +1,52 @@
+#roadDeath{z-index:9;text-align:center;background:radial-gradient(ellipse,#100c11a8 15%,#220404ee 96%);backdrop-filter:grayscale(1) blur(3px);animation:impact .55s ease-out}
+#roadDeath svg{color:#fd625c;width:128px;height:43px;filter:drop-shadow(0 0 8px #ff464671)}
+#roadDeath h1{font-size:clamp(32px,5vw,68px);color:#fff3eb;line-height:1.5}
+#roadDeath p{margin:2px 0 24px;color:#ffddce}
+#respawn{margin:auto;background:#ffddd2}
+#respawn kbd{background:#36191b;color:#fff}
+#campusTalk{background:linear-gradient(90deg,#0b171ec7,transparent 73%);backdrop-filter:none;place-items:center end;padding:var(--pad)}
+#campusTalk section{background:#0c2326f5;max-width:min(387px,40vw);border-radius:17px}
+#campusTalk header{padding-bottom:14px;border-bottom:1px solid #fff2}
+#talkKicker,#talkActions span{color:var(--gold);font-weight:700}
+#talkTitle{font-size:24px}
+#talkLine{line-height:1.86}
+#talkActions{display:grid;gap:9px}
+#talkActions button{justify-content:space-between;padding:11px 16px;background:#ffffff0f;border:1px solid #ffffff25;font-size:15px}
+#talkActions button:disabled{opacity:.5;cursor:default}
+#talkActions .highlight{border-color:var(--gold);background:#ffffff24}
+#talkActions button:hover:enabled{background:#ffffff30}
+#talkFooter{font-size:13px;color:#b9d8d6;margin-top:14px}
+#talkFooter:empty{display:none}
+body:has(#campusTalk:not([hidden])) #hud,body:has(#roadDeath:not([hidden])) #hud{visibility:hidden}
+#mapScreen .destinations button[data-spawn="6"]{color:#ffb687}
+#mapScreen .destinations{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#mapScreen .destinations button{white-space:nowrap;font-size:14px;padding:7px 3px}
+#mapScreen .destinations button[data-spawn="5"]{color:var(--gold)}
+#mapScreen #bigMap{max-height:calc(95dvh - 325px)}
+@media(min-width:901px) and (max-height:760px){
+ #mapScreen section{width:min(870px,94vw);display:grid;grid-template-columns:310px 1fr;gap:8px 20px;align-items:center}
+ #mapScreen #bigMap{grid-area:1/2/4/3;max-height:80dvh}
+ #mapScreen .floors,#mapScreen .destinations{display:grid;grid-template-columns:repeat(3,1fr)}
+ #mapScreen .destinations button{font-size:12px}
+ #mapScreen header{margin:0}
+}
+@keyframes impact{from{background-color:#a62525ce}to{background-color:#1a0101cc}}
+@media(max-width:720px){
+ #campusTalk{place-items:end center}
+ #campusTalk section{max-width:94vw;max-height:66dvh}
+ #mapScreen .destinations{grid-template-columns:repeat(3,1fr)}
+ #mapScreen .destinations button{font-size:12px}
+}
+@media(max-height:500px){
+ #mapScreen section{width:98vw;grid-template-columns:minmax(240px,1fr) minmax(220px,1.5fr)}
+ #mapScreen .destinations{grid-template-columns:repeat(3,1fr)}
+ #mapScreen .destinations button{font-size:12px;padding:4px 2px}
+ #mapScreen #bigMap{max-height:84dvh}
+ #campusTalk{place-items:center end}
+ #campusTalk section{max-width:min(47vw,360px);max-height:95dvh;padding:12px}
+ #talkActions{gap:4px}#talkActions button{padding:6px 8px;font-size:13px}
+ #talkTitle{font-size:18px}#campusTalk header{padding-bottom:4px}
+ #talkFooter,#talkLine{margin:6px auto 0;font-size:13px}#talkLine{margin-bottom:8px}
+}
+@media(pointer:coarse){#respawn kbd{display:none}}
+@media(prefers-reduced-motion:reduce){#roadDeath{animation:none}}

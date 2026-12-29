@@ -1,0 +1,21 @@
+{
+  "name": "uot-campus-walk",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "vite build",
+    "test": "node tests/walk.mjs",
+    "preview": "vite preview --host 127.0.0.1"
+  },
+  "dependencies": {
+    "three": "0.180.0",
+    "@fontsource/vazirmatn": "^5.2.5",
+    "@fontsource/barlow-condensed": "^5.2.5"
+  },
+  "devDependencies": {
+    "vite": "^7.3.1",
+    "playwright-core": "1.58.2"
+  }
+}

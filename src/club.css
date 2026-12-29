@@ -1,0 +1,52 @@
+#musicCard{position:absolute;top:calc(var(--pad) + 67px);left:var(--pad);background:#142124e8;border:1px solid #ffffff38;border-radius:11px;overflow:hidden;display:flex;align-items:center;gap:13px;padding:9px 14px;direction:ltr}
+#musicCard strong{display:block;font-size:14px;direction:rtl}
+#songTime{display:block;color:#eed29d;font:600 12px/1.6 Arial;text-align:right}
+#songLine{position:absolute;height:3px;background:var(--gold);bottom:0;left:0;width:100%;transform-origin:left}
+.equalizer{color:#ffd060;display:flex;align-items:center;gap:3px;height:27px}
+.equalizer i{width:3px;background:currentColor;border-radius:5px;height:100%;animation:pulseBar .47s ease-in-out alternate infinite}
+.equalizer i:nth-child(2n){animation-delay:-.24s;animation-duration:.3s}
+.equalizer i:nth-child(3n){animation-delay:-.1s;animation-duration:.17s}
+@keyframes pulseBar{from{transform:scaleY(.21)}to{transform:scaleY(.96)}}
+@media(prefers-reduced-motion:reduce){.equalizer i{animation:none}}
+#terminal{background:linear-gradient(90deg,#0a191fbc,transparent 71%);backdrop-filter:none;padding:var(--pad);place-items:center end}
+body:has(#terminal:not([hidden])) #hud{visibility:hidden}
+#terminal section{background:linear-gradient(135deg,#0d282dfc,#101c20fc);border-color:#9cece83d;width:min(414px,43vw)}
+#terminal h1{font-size:21px}
+#terminal small,#moves{color:#79efce;font-weight:700}
+#terminal p{line-height:1.85;margin:10px 0 17px}
+#terminalActions{display:grid;gap:8px}
+#terminalActions button{font-weight:bold;background:#ffffff0a;border:1px solid #ffffff26;padding:9px 8px}
+#terminalActions button:first-child{color:#0c1b22;background:#73eacf}
+#terminalActions button:hover{filter:brightness(1.13)}
+#circuitPanel{display:grid;justify-items:center;margin-bottom:12px;gap:8px}
+#circuits{display:grid;position:relative;width:min(216px,58vw,34dvh);grid-template-columns:repeat(3,1fr);gap:4px}
+#circuits:before,#circuits:after{content:'';position:absolute;top:50%;left:-15px;width:15px;background:#7bffda;height:6px;border-radius:5px 0 0 5px;transform:translateY(-50%)}
+#circuits:after{left:100%;background:var(--gold);border-radius:0 5px 5px 0}
+#circuits button{aspect-ratio:1;background:#21363f;color:#90a5a8}
+#circuits button.powered{background:#12524d;color:#73ffcf}
+#circuits button:hover{outline:1px solid #b7ffe2}
+#circuits svg{width:100%;height:100%;stroke-width:2.5}
+#circuits circle{fill:#16262d;stroke-width:1.3}
+#circuitPanel:not([hidden])+#terminalActions{grid-template-columns:1fr 1fr}
+#mapScreen .destinations [data-spawn="14"]{color:#ffd680}
+#mapScreen .destinations [data-spawn="15"],#mapScreen .destinations [data-spawn="16"]{color:#91e2e2}
+@media(pointer:coarse),(max-width:900px){
+ #musicCard{top:auto;bottom:82px;left:50%;transform:translateX(-50%);padding:6px 12px;white-space:nowrap}
+ #musicCard strong{font-size:12px}
+}
+@media(max-width:720px) and (orientation:portrait){
+ #terminal{place-items:end center;padding:10px}
+ #terminal section{width:100%}
+ #musicCard{top:calc(var(--pad) + 47px);bottom:auto;left:var(--pad);transform:none}
+ .playing:has(#musicCard:not([hidden])) #compass{display:none}
+ .playing:has(#musicCard:not([hidden])) #mapButton,.playing:has(#musicCard:not([hidden])) .objective{top:128px}
+}
+@media(max-height:570px) and (orientation:landscape){
+ #terminal section{padding:10px 16px;width:46vw}
+ #terminal{padding:6px}
+ #terminal p{font-size:13px;margin:4px 0 7px}
+ #terminal h1{font-size:17px}
+ #terminalActions button{font-size:13px;padding:6px}
+ #musicCard{bottom:auto;top:9px;left:50%;transform:translateX(-50%)}
+ .playing:has(#musicCard:not([hidden])) #compass{display:none}
+}

@@ -1,0 +1,55 @@
+#use{position:absolute;bottom:16%;left:50%;transform:translateX(-50%);padding:9px 16px;gap:10px;background:#121c22ee;color:#fff;border:1px solid #ffffff40;border-bottom:3px solid var(--gold);box-shadow:0 5px 30px #14121940;font-weight:700;white-space:nowrap}
+#use kbd{width:28px;height:28px;color:#251b0d;background:var(--gold);border:0;font-size:16px}
+#use:active{transform:translateX(-50%) scale(.98)}
+#lesson{place-items:center end;padding:var(--pad);background:linear-gradient(90deg,#08142072,transparent 73%);backdrop-filter:none}
+#lesson section{max-width:min(385px,45vw);padding:20px}
+#subject,#result,#newGame{color:var(--gold)}
+#lesson header{margin-bottom:10px}
+#lesson h1{font-size:20px}
+#lesson p{margin:9px 0}
+#answers{display:grid;gap:7px}
+#answers button{justify-content:start;padding:8px 14px;border:1px solid #ffffff2e;gap:10px}
+#answers button[data-checked="yes"]{background:#10514a;border-color:#8ae2bd}
+#answers button[data-checked="no"]{background:#602f2b;border-color:#e78771}
+#answers button:disabled{cursor:default}
+#stand{width:100%;margin-top:10px;height:43px;font-size:16px}
+#result{font-size:14px}
+#mapScreen p{margin:6px 0}
+#bigMap{max-height:calc(95dvh - 293px);min-height:130px}
+#mapScreen button[data-floor].here{box-shadow:inset 0 0 0 1px var(--gold);color:var(--gold)}
+#progress{font-size:13px;color:#debb6b!important}
+#progress::before{content:'●';margin-left:7px}
+#menu #resume{margin-top:12px}
+#menu .legend{margin-bottom:11px}
+#switchStory{color:var(--gold)}
+.playing #location{white-space:nowrap}
+@media (max-height:620px){
+ #lesson section{font-size:14px;padding:12px}
+ #answers button{padding:5px 9px}
+ #stand{height:35px;font-size:14px;margin-top:4px}
+ #menu .row button{font-size:13px}
+ #menu #resume{margin-top:6px}
+}
+@media(max-height:500px){
+ #mapScreen section{grid-template-columns:minmax(210px,1fr) minmax(230px,1.58fr)}
+ #mapScreen .floors{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+ #mapScreen button[data-floor],#mapScreen .destinations button{font-size:13px;padding:4px}
+ #mapScreen .destinations{grid-template-columns:repeat(3,1fr);gap:5px}
+ #bigMap{max-height:85dvh}
+ #mapScreen p{font-size:12px;margin:1px}
+ #use{bottom:10%;font-size:13px}
+}
+@media (max-width:660px){
+ #lesson{place-items:end center;background:linear-gradient(0deg,#0410188c,transparent)}
+ #lesson section{max-width:100%;max-height:64dvh}
+ #use{bottom:24%;font-size:14px}
+ #notice{white-space:normal;width:max-content;max-width:90vw}
+}
+@media (pointer:coarse){
+ #use kbd,.keys{display:none}
+ #use{padding:12px 21px}
+}
+@media(max-width:950px) and (min-width:661px){
+ .objective{max-width:28vw}
+ #goal{white-space:normal}
+}

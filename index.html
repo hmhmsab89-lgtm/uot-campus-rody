@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,interactive-widget=resizes-content">
+  <meta name="theme-color" content="#171c21"><title>أول يوم بالجامعة | UOT Campus</title>
+  <link rel="icon" href="data:,">
+</head>
+<body>
+  <canvas id="game" aria-label="جولة ثلاثية الأبعاد في الجامعة التكنولوجية"></canvas>
+  <div id="hud">
+    <output id="fps" dir="ltr" hidden></output>
+    <div class="brand" dir="ltr">
+      <svg viewBox="0 0 48 52" fill="currentColor"><path d="M24 1 46 13.4 40 17 24 8 8 17 2 13.4ZM24 11.5 37 19 31.5 22.3 24 18 16.5 22.3 11 19Z"/><path d="M2 17 8 20.4 8 34 21.8 42 21.8 49.5 2 38ZM46 17 40 20.4 40 34 26.2 42 26.2 49.5 46 38Z"/><path d="M11 22.3 17 25.9V29L21.8 31.8V39L11 32.4ZM37 22.3 31 25.9V29L26.2 31.8V39L37 32.4Z"/></svg>
+      <div><strong>UOT</strong><span>CAMPUS</span></div>
+    </div>
+    <canvas id="compass" width="928" height="124"></canvas>
+    <div class="toolbar"><button id="arcadeOpen" title="اذهب للمواقف أو اركب المركبة القريبة">المواقف</button><button id="colorPrank" title="مسدس ألوان للبطات">ألوان</button>
+      <button id="pause" title="إيقاف مؤقت (Esc)" aria-label="إيقاف مؤقت"><svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><rect x="5" y="4" width="5" height="16" rx="1.1"/><rect x="14" y="4" width="5" height="16" rx="1.1"/></svg></button>
+      <button id="wallet" title="محفظة الطالب (B)" aria-label="محفظة الطالب"><svg viewBox="0 0 24 24"><path d="M21 8V6a1 1 0 0 0-1-1H5a3 3 0 0 0-3 3v10a2 2 0 0 0 2 2h17v-4M4 9h17v3m1 0h-5a2 2 0 0 0 0 4h5Z"/></svg></button>
+      <button id="volume" title="الصوت" aria-label="الصوت"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path class="waves" d="M15 9q3 3 0 6m2.7-9q6 6 0 12"/><path class="off" d="m16 10 5 5m0-5-5 5"/></svg></button>
+      <button id="fullscreen" title="ملء الشاشة (F)" aria-label="ملء الشاشة"><svg viewBox="0 0 24 24"><path d="M4 9V5q0-1 1-1h4m6 0h4q1 0 1 1v4m0 6v4q0 1-1 1h-4m-6 0H5q-1 0-1-1v-4"/></svg></button>
+    </div>
+    <button id="phoneOpen" title="الموبايل (N)" aria-label="فتح الموبايل"><svg viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M10 5h4M11 19h2"/></svg>موبايل</button>
+    <aside id="musicCard" hidden>
+      <div class="equalizer" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+      <div><strong>يوسف · استراحة الحديقة</strong><output dir="ltr" id="songTime"></output></div>
+      <i id="songLine"></i>
+    </aside>
+    <div id="aim"></div>
+    <div id="beacon"><span><svg viewBox="0 0 24 24"><path fill="currentColor" stroke="none" fill-rule="evenodd" d="M12 23C9 19 4 14 4 9a8 8 0 1 1 16 0c0 5-5 10-8 14M9 9a3 3 0 1 0 6 0 3 3 0 1 0-6 0"/></svg></span><b></b></div>
+    <div id="notice" role="status"></div>
+    <button id="mapButton" aria-label="خريطة الحرم الجامعي" title="الخريطة (M)"><canvas id="radar" width="440" height="440"></canvas><i>M</i></button>
+    <div id="location"><svg viewBox="0 0 24 24"><path d="M19 9c0 4-5 10-7 12-2-2-7-8-7-12a7 7 0 1 1 14 0Z"/><circle cx="12" cy="9" r="2.5"/></svg><span>ساحة الكلية</span></div>
+    <div class="objective">
+      <div class="mission"><span id="missionLabel">المهمة الحالية</span><span id="count" dir="ltr">01 / 03</span></div>
+      <strong id="goal">ادخل كلية علوم الحاسوب</strong>
+    </div>
+    <div id="launch">
+      <button class="primary" id="play"><svg viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M5 4.6c0-1.5 1.4-2.2 2.6-1.5l12 7.4c1.2.7 1.2 2.3 0 3l-12 7.4c-1.2.7-2.6 0-2.6-1.5Z"/></svg><span id="startText">ابدأ يومك الأول</span></button>
+      <div class="keys"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span> للحركة <em></em><svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="7"/><path d="M12 6v4"/></svg> للنظر <em></em><kbd>E</kbd> تفاعل</div>
+      <div class="touchHint">اسحب يمين الشاشة للنظر</div><button id="arcadeLaunch">اذهب للمواقف</button>
+    </div>
+    <div id="touch">
+      <div id="stick"><div></div></div>
+      <button id="run" aria-label="ركض"><svg viewBox="0 0 24 24"><path d="m5 12 7-7 7 7M5 19l7-7 7 7"/></svg></button>
+      <button id="jump" aria-label="قفز"><svg viewBox="0 0 24 24"><path d="M5 20h14M12 16V4M6 10l6-6 6 6"/></svg></button>
+    </div>
+    <button id="use" hidden><kbd>E</kbd><span></span></button>
+    <div id="dragTip"></div>
+    <div id="kitBar" hidden>
+      <button id="gear" aria-label="حقيبة المقالب" title="حقيبة المقالب (Q)">
+        <svg viewBox="0 0 24 24"><path d="M9 6V4q0-2 3-2t3 2v2M4 20V10a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v10q0 2-2 2H6q-2 0-2-2ZM8 21v-6q0-2 2-2h4q2 0 2 2v6M9 9h6"/></svg>
+        <span id="held"></span><kbd>Q</kbd>
+      </button>
+      <output id="ducks" hidden dir="ltr" aria-label="البطّات"></output>
+    </div>
+    <button id="trigger" hidden></button>
+    <div id="hitStar" hidden>✧</div>
+  </div>
+  <div id="phone" hidden></div>
+  <div id="arcade" hidden>
+ <div class="arcade-top"><div><button id="arcadeExit">نزول</button><button id="arcadeReset">إعادة</button><button id="arcadeMute">الصوت شغال</button><button id="arcadeCamera">كامرة حرة</button></div>
+ <div><button data-arcade-mode="car" class="selected">سيارة</button><button data-arcade-mode="bike">ماطور</button><button id="arcadePractice">حلبة</button><button data-arcade-mode="tag">ألوان / أهداف</button></div></div>
+ <span id="arcadeMode">سيارة</span><div id="arcadeMessage" role="status"></div>
+ <div id="arcadeSpeed" class="arcade-status"><strong id="arcadeKph">0</strong><small>KM/H</small><span>DRIFT <b id="arcadeDrift">0</b></span></div>
+ <div id="arcadeTagScore" class="arcade-status" hidden><strong id="tagPoints">0</strong><small>POINTS</small><span>SHOTS <b id="tagShots">0</b></span></div>
+ <div id="arcadeDriveControls" class="arcade-controls"><div class="left"><button data-arcade-key="left">◀</button><button data-arcade-key="right">▶</button></div><div class="right"><button data-arcade-key="drift">هاند بريك</button><button data-arcade-key="back">بريك / R</button><button data-arcade-key="forward">بنزين</button></div></div>
+ <div id="arcadeTagControls" class="arcade-controls" hidden><div class="left move"><button data-arcade-key="forward">↑</button><button data-arcade-key="left">←</button><button data-arcade-key="back">↓</button><button data-arcade-key="right">→</button></div><div class="right"><button id="arcadeShoot">لون!</button></div></div>
+ <div id="arcadeAim" hidden>+</div><div class="arcade-help">WASD / تحكم • اسحب للنظر • V تبديل الكامرا • E نزول</div>
+ </div>
+ <div class="overlay" id="menu" hidden>
+    <section>
+      <header><h1>إيقاف مؤقت</h1><button aria-label="إغلاق" data-close>×</button></header>
+      <div class="settings">
+        <div class="aimSettings">
+          <label>حساسية أفقية<input id="sense" type="range" min="15" max="300" value="125" step="5" dir="ltr"><output for="sense"></output></label>
+          <label>حساسية عمودية<input id="vertical" type="range" min="15" max="300" value="95" step="5" dir="ltr"><output for="vertical"></output></label>
+          <label>مجال الرؤية<input id="fov" type="range" min="52" max="85" value="65" dir="ltr"><output for="fov"></output></label>
+        </div>
+        <label>جودة الرسومات<select id="quality"><option value="auto">تلقائية</option><option value="high">عالية</option><option value="normal">متوسطة</option><option value="low">خفيفة</option></select></label>
+        <label>اهتزاز المشي<input type="checkbox" id="bob" checked></label>
+        <label>عرض معدّل الإطارات<input type="checkbox" id="showFPS"></label>
+        <label>أصوات البيئة<input type="checkbox" id="soundSetting" checked></label>
+      </div>
+      <div class="legend keys"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span> مشي <kbd>Shift</kbd> ركض <kbd>Space</kbd> قفز <kbd>M</kbd> خريطة</div>
+      <div class="touchHint">تحكّم بالمشي من اليسار واسحب يمين الشاشة للنظر</div>
+      <div class="row"><button id="switchStory">جولة الحرم</button><button id="showWallet">المحفظة · B</button></div>
+      <button id="resume" class="primary">متابعة التجوّل</button>
+      <div class="row"><button id="viewMap">فتح الخريطة</button><button id="reset">العودة للبداية</button></div>
+    </section>
+  </div>
+  <div class="overlay" id="mapScreen" hidden>
+    <section>
+      <header><h1>خريطة الحرم</h1><button data-close aria-label="إغلاق">×</button></header>
+      <canvas id="bigMap" width="990" height="770"></canvas>
+      <div class="dest-group">
+        <p>اختر طابقاً للانتقال إلى الممر</p>
+        <div class="row floors" id="floors"></div>
+        <p id="progress"></p>
+      </div>
+      <div class="row destinations"><button data-spawn="0">الساحة</button><button data-spawn="1">الشارع</button><button data-spawn="4">البوابة الرئيسية</button><button data-spawn="5">الكافتريا</button><button data-spawn="6">الصيانة</button><button data-spawn="7">الباب الجانبي</button><button data-spawn="2">النافورة</button><button data-spawn="13">حديقة الطلبة</button><button data-spawn="3">المدخل</button><button data-spawn="14">عزف يوسف</button><button data-spawn="15">مرتضى</button><button data-spawn="16">القطط</button></div>
+    </section>
+  </div>
+  <div class="overlay" id="roadDeath" role="dialog" aria-modal="true" aria-labelledby="deathTitle" hidden>
+    <div class="death-content">
+      <svg viewBox="0 0 110 30" aria-hidden="true"><path d="M1 17h29l5-6 7 10 9-19 9 26 6-11h43"/></svg>
+      <h1 id="deathTitle">توفّيت بحادث سير</h1>
+      <p>تقدّمك محفوظ. انتبه للسيارات بالاتجاهين.</p>
+      <button class="primary" id="respawn">ارجع للرصيف <kbd>R</kbd></button>
+    </div>
+  </div>
+  <div class="overlay" id="campusTalk" role="dialog" aria-modal="true" aria-labelledby="talkTitle" hidden>
+    <section>
+      <header><div><small id="talkKicker"></small><h1 id="talkTitle"></h1></div><button data-close aria-label="إغلاق">×</button></header>
+      <p id="talkLine"></p><div id="talkActions"></div>
+      <div id="talkFooter"></div>
+    </section>
+  </div>
+  <div class="overlay" id="terminal" role="dialog" aria-modal="true" aria-labelledby="terminalTitle" hidden>
+    <section>
+      <header><div><small>نادي الحاسوب  /  محاكاة</small><h1 id="terminalTitle"></h1></div><button aria-label="إغلاق" data-close>×</button></header>
+      <p id="terminalText"></p>
+      <div id="circuitPanel" hidden>
+        <div id="circuits" dir="ltr"></div>
+        <output id="moves"></output>
+      </div>
+      <div id="terminalActions"></div>
+    </section>
+  </div>
+  <div class="overlay" id="whisper" role="dialog" aria-modal="true" aria-labelledby="who" hidden>
+    <section>
+      <header><div><small id="aside">بيناتنا</small><h1 id="who"></h1></div><button aria-label="إغلاق" data-close>×</button></header>
+      <p id="reply" aria-live="polite"></p>
+      <form id="say">
+        <label for="word">شنو تگله؟</label>
+        <div><input id="word" name="word" autocomplete="off" maxlength="42" placeholder="اكتب كلمة…" enterkeyhint="send" spellcheck="false" required><button type="submit">احچي</button></div>
+      </form>
+      <div id="offer" hidden>
+        <div id="offerCard"></div>
+        <button id="getItem" class="primary"></button>
+        <small id="credit"></small>
+      </div>
+    </section>
+  </div>
+  <div class="overlay" id="satchel" role="dialog" aria-modal="true" aria-labelledby="bagTitle" hidden>
+    <section>
+      <header><div><small id="found"></small><h1 id="bagTitle">حقيبة المقالب</h1></div><button data-close aria-label="إغلاق">×</button></header>
+      <div id="contents"></div>
+      <p id="howTo"></p>
+      <div id="kitOptions"><button id="holster">أخفي الأداة <kbd>0</kbd></button><button id="rebound" hidden>الطلقة الراجعة</button><button id="again" hidden>جولة بطّ جديدة</button></div>
+      <div id="leaveRound" hidden>
+        <p>راح تطلع شخصيتك من الجولة وترجع للساحة. مشترياتك وتقدّمك يبقون محفوظين.</p>
+        <div class="row"><button id="stay">تراجعت</button><button id="out">إنهاء الجولة</button></div>
+      </div>
+    </section>
+  </div>
+  <div class="overlay" id="lesson" hidden>
+    <section>
+      <header><div><small id="subject"></small><h1>سؤال المحاضرة</h1></div><button aria-label="مغادرة المقعد" data-close>×</button></header>
+      <p id="question"></p><div id="answers"></div>
+      <p id="result" role="status"></p><button id="stand" class="primary" data-close>مغادرة المقعد</button>
+    </section>
+  </div>
+  <div class="overlay" id="confirmReset" hidden>
+    <section>
+      <header><h1>بدء لعبة جديدة</h1><button aria-label="إلغاء" data-close>×</button></header>
+      <p>راح تنمسح معاملة التسجيل والوصل والمشتريات والحقيبة وتقدّم المهام المحفوظ بهذا المتصفح. تريد تبدأ من جديد؟</p>
+      <div class="row"><button data-close>إلغاء</button><button id="newGame">مسح التقدّم والبدء</button></div>
+    </section>
+  </div>
+  <div id="loading"><div>UOT <b>CAMPUS</b></div><progress></progress><p>جاري تجهيز الحرم الجامعي</p></div>
+  <script type="module" src="/src/main.js"></script>
+</body></html>

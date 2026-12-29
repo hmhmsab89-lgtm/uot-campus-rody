@@ -1,0 +1,21 @@
+node_modules/
+dist/
+.reference/
+*.MP4
+*.mp4
+*.mov
+*.MOV
+*.webm
+*.avi
+*.mkv
+.env*
+*.log
+UOT-Campus.html
+preview/
+test-results/
+
+# Private study materials and generated handout pages
+/public/phone-handouts/
+/docs/phone-handouts/
+
+node_modules

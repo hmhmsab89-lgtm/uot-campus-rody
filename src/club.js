@@ -1,0 +1,137 @@
+import {createPeople} from './people.js'
+import {createCats} from './cats.js'
+import {createYousef} from './yousef.js'
+import {createMurtadha} from './murtadha.js'
+import {yousef,murtadha} from './layout.js'
+import {createTerminal} from './terminal.js'
+
+const $=id=>document.getElementById(id)
+const clamp=(n,lo=0,hi=1)=>Math.max(lo,Math.min(hi,n))
+const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
+const facing=(p,s)=>((s.x-p.x)*Math.sin(p.yaw)-(s.z-p.z)*Math.cos(p.yaw))/Math.max(distance(p,s),.01)
+
+// Start on separate paths, walk to the lawn, turn towards the musician,
+// then leave again without crowding the spot directly in front of him.
+function audience(scene){
+  const people=createPeople(scene)
+  let dt=0,listen=false,clock=0
+  for(const [style,x,z,X,Z,delay] of [
+    [11,4.41,39.1,6.18,39.51,.12],
+    [4,8.86,44.84,8.27,42.58,.5],
+    [3,15.03,38.53,8.62,38.59,.66],
+    [0,11.09,44.34,9.58,41.24,.81]
+  ]){
+    const towards=Math.atan2(X-x,Z-z)
+    const L=Math.hypot(X-x,Z-z)
+    let travel=0
+    people.guided(x,z,towards,style,mesh=>{
+      const goal=listen&&clock>delay?L:0
+      const left=goal-travel
+      const dir=Math.abs(left)<.25?Math.atan2(yousef.x-mesh.position.x,yousef.z-mesh.position.z):towards+(left<0?Math.PI:0)
+      const angle=dir-mesh.rotation.y
+      const turn=Math.atan2(Math.sin(angle),Math.cos(angle))
+      mesh.rotation.y+=clamp(turn,-dt*4,dt*4)
+      const speed=clamp(Math.abs(left)*4)*clamp(1-Math.abs(turn)*.7)
+      travel+=Math.sign(left)*Math.min(Math.abs(left),speed*dt*1.03)
+      mesh.position.set(x+(X-x)*travel/L,0,z+(Z-z)*travel/L)
+      return speed
+    })
+  }
+  return (t,delta,playing,beat)=>{
+    dt=delta;listen=playing;clock=beat
+    people.update(t)
+  }
+}
+const record='uot.campus.break.v1'
+export function createClub({scene,blocks,solid,sound,player,notice,show,close,refresh}){
+  const guitar=createYousef(scene,yousef)
+  solid(yousef.x+.06,yousef.z-.04,.7,.67)
+  const desk=createMurtadha(scene,murtadha,solid)
+  const crowd=audience(scene)
+  let cats,position=null,arrived=false,clock=-1
+  const seen=new Set()
+  let access=false,radar=false
+  const save=()=>{
+    try{localStorage.setItem(record,JSON.stringify({seen:[...seen],access,radar}))}catch{}
+    refresh()
+  }
+  const terminal=createTerminal({
+    show,close,notice,get:()=>({access,radar,met:seen.size,count:cats.count}),
+    unlock:()=>{access=radar=true;save()},
+    toggle:()=>{radar=!radar;save()}
+  })
+  function load(){
+    cats=createCats(scene,blocks)
+    try{
+      const state=JSON.parse(localStorage.getItem(record))
+      if(Array.isArray(state?.seen))for(const id of state.seen)if(Number.isInteger(id)&&id>=0&&id<cats.count)seen.add(id)
+      access=state?.access===true
+      radar=access&&state.radar===true
+    }catch{}
+  }
+  function stop(){
+    sound.silence()
+    position=null;arrived=false;clock=-1
+    $('musicCard').hidden=true
+  }
+  function start(){
+    stop()
+    arrived=true;position=0
+    $('musicCard').hidden=false
+  }
+  function update(t,dt,active,muted){
+    const p=player,d=distance(p,yousef)
+    if(active&&d<5.15&&!arrived)start()
+    if(d>11.5&&arrived)stop()
+    if(position!=null){
+      position+=dt
+      if(position>=sound.duration){
+        stop();arrived=true
+      }else{
+        const pan=((yousef.x-p.x)*Math.cos(p.yaw)+(yousef.z-p.z)*Math.sin(p.yaw))/Math.max(d,1)
+        const level=clamp((11.5-d)/8.8)
+        sound.concert(position,level*level,pan*.8)
+        const next=Math.floor(position)
+        if(clock!==next){
+          $('songTime').textContent=muted?'الصوت مكتوم':'0:'+String(next).padStart(2,'0')+' / 0:'+Math.round(sound.duration)
+          clock=next
+        }
+        $('songLine').style.transform='scaleX('+clamp(position/sound.duration)+')'
+      }
+    }
+    if(d<38)guitar(position??t,position!=null)
+    if(distance(p,murtadha)<36)desk(t)
+    crowd(t,dt,position!=null,position??0)
+    cats.update(t,dt,p)
+  }
+  function nearby(){
+    const p=player
+    if(p.x>murtadha.x+.96&&Math.abs(p.z-murtadha.z)<1.43&&distance(p,murtadha)<3.22&&facing(p,murtadha)>.37)
+      return {kind:'deskTech',label:'خدمات مرتضى'}
+    const cat=cats.nearest(p)
+    if(cat&&(p.pitch<-.34||distance(p,yousef)>3.6))return {kind:'cat',cat,label:'دلّل '+cat.name}
+    if(distance(p,yousef)<3.6&&facing(p,yousef)>.42)
+      return {kind:'guitar',label:position==null?'اسمع عزف يوسف':'أعد المقطع · يوسف'}
+    if(cat)return {kind:'cat',cat,label:'دلّل '+cat.name}
+  }
+  function use(action){
+    if(action.kind==='deskTech')return terminal.open()
+    if(action.kind==='guitar')return start()
+    const c=action.cat
+    const met=seen.has(c.id)
+    cats.pet(c);sound.purr(c.id)
+    if(!met){seen.add(c.id);save()}
+    notice(seen.size===cats.count?'صرت صديق كل قطط الجامعة!':c.name+(met?' عرفك من بعيد!':' صار صديقك')+' · '+seen.size+' من '+cats.count)
+  }
+  function reset(){
+    stop();access=radar=false;seen.clear();terminal.reset()
+    try{localStorage.removeItem(record)}catch{}
+  }
+  return {load,update,nearby,use,stop,reset,
+    get extras(){return access||seen.size>0},
+    get radarActive(){return radar},
+    get dots(){return radar?cats.cats.filter(c=>!seen.has(c.id)):null},
+    get count(){return cats.count},get met(){return seen.size},
+    get playing(){return position!=null}
+  }
+}
