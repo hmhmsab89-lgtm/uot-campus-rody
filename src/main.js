@@ -23,6 +23,7 @@ import {advanceDrivingCampus} from './campusClock.js'
 import {createPhone} from './phone.js'
 import {createLocationMarker,markerData,pickLocation} from './locationMarker.js'
 import './locationMarker.css'
+import {markerOrbitCamera} from './markerDrone.js'
 import {createLookDrag,pauseAfterUnlock,safeCapture,safeRelease} from './walkInput.js'
 
 const $=id=>document.getElementById(id)
@@ -439,6 +440,7 @@ function showPanel(id){
 function closePanel(relock=true){
   if(!dialog)return
   if(dialog==='desk')return registration.close()
+  if(dialog==='locationMarker')locationMarker?.cancel()
   if(dialog==='lesson'){
     Object.assign(player,heldPosition);heldPosition=null;eye(0,0)
   }
@@ -721,10 +723,16 @@ async function init(){
    onExit(dest){ignoreDriveUnlockUntil=performance.now()+500;clearKeys();if(dialog){$(dialog).hidden=true;dialog=null};if(dest){floor=null;Object.assign(player,dest);player.ground=groundAt(player);active=true;objective()}if(active){$('launch').hidden=true;document.body.classList.add('playing');wakeAudio()}eye(0,0);renderOnce=true}});
   $('colorPrank').onclick=()=>{if(!ready||arcade.active)return;if(!active)play(false);pranks.game.equip(pranks.game.held==='blaster'?null:'blaster');notice(pranks.game.held?'مسدس ألوان للمقالب · الأهداف بطّات فقط':'تم إخفاء الألوان')};
   locationMarker=createLocationMarker({show:showPanel,close:closePanel,notice,
-   capture(){const world=indoor()?inside.scene:scene;if(camera.parent!==world)world.add(camera);if(!indoor())traffic.prepare(camera);renderer.render(world,camera);
-    const pick=pickLocation(world,camera),data=markerData({player,floor,area:locationLabel(),...pick});
+   capture(settings=null,anchor=null){const world=indoor()?inside.scene:scene;if(camera.parent!==world)world.add(camera);
+    world.updateMatrixWorld(true);let preview=camera,orbit=null;
+    if(settings&&anchor?.target){const focus=new T.Vector3().copy(anchor.target.position);const base=Math.atan2(anchor.camera.x-focus.x,anchor.camera.z-focus.z);orbit=markerOrbitCamera(camera,world,focus,base,settings);preview=orbit.camera}
+    if(!indoor())traffic.prepare(preview);renderer.render(world,preview);
+    const pick=pickLocation(world,preview),data=markerData({player,floor,area:locationLabel(),...pick});
+    if(orbit){const d=pick.direction;data.yawRadians=Math.atan2(d.x,-d.z);data.pitchRadians=Math.asin(d.y);data.yawDegrees=Math.round(data.yawRadians*180/Math.PI*1000)/1000;data.pitchDegrees=Math.round(data.pitchRadians*180/Math.PI*1000)/1000;data.view=orbit.view;data.focus=orbit.focus;data.target={...anchor.target,distance:orbit.view.distance}}
+
     const c=document.createElement('canvas'),scale=Math.min(1,1400/Math.max(game.width,game.height));c.width=Math.max(1,Math.round(game.width*scale));c.height=Math.max(1,Math.round(game.height*scale));c.getContext('2d').drawImage(game,0,0,c.width,c.height);
-    return {data,image:c.toDataURL('image/jpeg',.90)}
+    const image=c.toDataURL('image/jpeg',.90);if(orbit){if(!indoor())traffic.prepare(camera);renderer.render(world,camera)}
+    return {data,image}
    }});
   $('locationMarkerOpen').onclick=openLocationMarker;
   phone=createPhone({

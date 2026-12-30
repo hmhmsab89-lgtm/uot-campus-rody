@@ -10,3 +10,5 @@
 #markerStatus{color:#d7f9c8!important}
 @media(max-width:470px){#locationMarkerOpen{right:calc(var(--pad) + 76px);top:calc(var(--pad) + 44px);font-size:11px;min-height:32px;padding:5px 8px}#locationMarker section{padding:13px}#markerPreview{height:20dvh}}
 html:has(#locationMarker:not([hidden])),body:has(#locationMarker:not([hidden])),#locationMarker{touch-action:pan-y}
+
+.marker-modes,.marker-presets{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.marker-modes button,.marker-presets button{flex:1;padding:9px 7px;background:#17333a;border:1px solid #73978288;color:#e1eee9;border-radius:8px;min-height:38px;font:inherit}.marker-modes button.selected{background:#c0e5a2;color:#173125;font-weight:800}.marker-presets button{font-size:12px;flex:1 1 65px}.marker-sliders{display:grid;gap:5px}.marker-sliders label{display:grid;grid-template-columns:56px 1fr 45px;align-items:center;gap:8px;font-size:13px}.marker-sliders input{width:100%;accent-color:#bcefa1;touch-action:pan-x}.marker-sliders output{direction:ltr;text-align:center;font:12px monospace}#markerDroneControls[hidden]{display:none}#markerPreview[hidden]{display:none}
