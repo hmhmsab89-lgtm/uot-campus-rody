@@ -156,3 +156,6 @@ progress{width:200px;height:5px;accent-color:var(--gold)}
 .piano-stop{width:100%;padding:11px 14px;background:#253946!important;border:1px solid #6e8d99!important;color:#e7f5f6!important;margin-top:8px;border-radius:10px;font-weight:700}.piano-track .duration{font:600 12px system-ui;direction:ltr;display:block;color:#c3d7d6;margin-left:6px;text-align:left}.piano-track .piano-tail{display:flex;flex-direction:column;align-items:flex-end;margin-right:auto;min-width:35px;gap:4px}.piano-track .piano-tail strong{margin-right:0}.piano-panel #pianoTracks{max-height:44vh;overflow:auto;touch-action:pan-y;overscroll-behavior:contain}
 
 .piano-track.needs-file{border-style:dashed!important;background:#29454c!important}.piano-track.needs-file strong{font-size:19px;color:#a9dfd4}.piano-track.needs-file small.duration{visibility:hidden}
+
+/* Touch mode uses independent drag and stick streams, even on hybrid phones. */
+body.playing.touch-walking #touch{display:block!important}body.touch-walking #game{touch-action:none;cursor:default}body.touch-walking #dragTip{display:none!important}#stick,#run,#jump{touch-action:none;-webkit-user-select:none;user-select:none}#touch{pointer-events:none}#touch button,#stick{pointer-events:auto}

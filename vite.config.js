@@ -23,7 +23,7 @@ export default defineConfig({
       writeFileSync('docs/index.html',offline)
       writeFileSync('docs/.nojekyll','')
       if(existsSync('public/phone-handouts'))cpSync('public/phone-handouts','docs/phone-handouts',{recursive:true})
-      if(existsSync('public/rody-tracks/manifest.json')){mkdirSync('docs/rody-tracks',{recursive:true});cpSync('public/rody-tracks/manifest.json','docs/rody-tracks/manifest.json')}
+      if(existsSync('public/rody-tracks/manifest.json'))cpSync('public/rody-tracks','docs/rody-tracks',{recursive:true})
     }
   }]
 })

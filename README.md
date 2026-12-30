@@ -147,3 +147,5 @@ npm run build
 
 ## Rody Piano
 The new seated Rody avatar beside Yusuf is modeled with procedural character geometry; no personal portrait is in the repository. Aim at Rody for his name, then interact nearby to select an original piano vignette or add an authorized local MP3/WAV. Imported tracks remain in the player's browser. Two original procedural piano tracks are included; their source is `scripts/compose-rody-piano.py`.
+
+Rody supplied and identified his three piano performance recordings for this edition. They are included exactly as supplied with consistent playback levels; no missing musical material has been generated or reconstructed.

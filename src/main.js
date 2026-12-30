@@ -21,6 +21,7 @@ import {bakeCourtyard,skyDome} from './daylight.js'
 import {createArcade} from './arcade.js'
 import {advanceDrivingCampus} from './campusClock.js'
 import {createPhone} from './phone.js'
+import {createLookDrag,pauseAfterUnlock,safeCapture,safeRelease} from './walkInput.js'
 
 const $=id=>document.getElementById(id)
 const game=$('game'),clamp=T.MathUtils.clamp,sound=createAmbience()
@@ -58,7 +59,7 @@ let renderer,scene,camera,building,traffic,animateSite,sun,guide,arcade,phone
 let doorOpen=0,doorWasOpen=false,muted=false,quality='auto'
 let pixelScale=1,verticalFov=65,horizontalGain=1.25,verticalGain=.95,headBob=true
 let frames=0,sampleStart=0,slow=0,fast=0,lockPending=false,edgeTurn=0
-let aimFinger=null,stickFinger=null,stickX=0,stickZ=0
+const lookDrag=createLookDrag();let stickFinger=null,stickX=0,stickZ=0,touchMode=mobile,walkHadLock=false,walkUnlockUntil=0,lockEpoch=0
 const key=new Set(),blocks=[],movingDoor=[{},{ }]
 const solid=(x,z,w,d)=>blocks.push({x,z,w,d})
 const dot=new T.Vector3()
@@ -184,7 +185,7 @@ function use(){
 function openDesk(kind){
   if(dialog)closePanel(false)
   clearKeys();dialog='desk';sound.mute(true);sampleStart=frames=0
-  if(document.pointerLockElement)document.exitPointerLock()
+  releaseWalkLock()
   registration.open(kind)
 }
 function routeTo(target){
@@ -359,7 +360,7 @@ function hud(){
     const button=$('use')
     if(button.hidden===!!action)button.hidden=!action
     if(action&&button.lastElementChild.textContent!==action.label)button.lastElementChild.textContent=action.label
-    if(active&&!mobile){
+    if(active&&!touchMode){
       const hint=$('dragTip')
       hint.classList.toggle('on',fallbackTip&&!action)
       if(fallbackTip&&!hint.textContent)hint.textContent='انقر داخل المشهد لتثبيت الماوس'
@@ -398,32 +399,35 @@ function wakeAudio(){
   if(!muted)sound.resume()
   sound.mute(muted||!!dialog)
 }
-async function lockMouse(){
-  if(document.pointerLockElement===game||lockPending||dialog)return
-  lockPending=true
-  try{
-    try{
-      await game.requestPointerLock({unadjustedMovement:true})
-    }catch{
-      if(!dialog&&active)await game.requestPointerLock()
-    }
-  }catch{fallbackTip=true}
-  finally{lockPending=false}
+function releaseWalkLock(){walkUnlockUntil=performance.now()+850;lockEpoch++;lockPending=false;walkHadLock=false;try{if(document.pointerLockElement===game)document.exitPointerLock()}catch{}}
+function notePointer(e){
+ if(e.pointerType==='touch'||e.pointerType==='pen'){touchMode=true;document.body.classList.add('touch-walking');edgeTurn=0;if(!arcade?.active&&(document.pointerLockElement===game||lockPending))releaseWalkLock()}
+ else if(e.pointerType==='mouse'&&!e.sourceCapabilities?.firesTouchEvents&&!matchMedia('(pointer:coarse)').matches){touchMode=false;document.body.classList.remove('touch-walking')}
 }
-function play(lock=!mobile){
+async function lockMouse(){
+  if(touchMode||document.pointerLockElement===game||lockPending||dialog||arcade?.active)return
+  if(typeof game.requestPointerLock!=='function'){fallbackTip=true;return}
+  const epoch=++lockEpoch;lockPending=true
+  try{
+    try{await game.requestPointerLock({unadjustedMovement:true})}catch{if(epoch===lockEpoch&&!touchMode&&!dialog&&active&&!arcade?.active)await game.requestPointerLock()}
+  }catch{if(epoch===lockEpoch)fallbackTip=true}
+  finally{if(epoch===lockEpoch){lockPending=false;if(document.pointerLockElement!==game)fallbackTip=true}}
+  if(epoch!==lockEpoch||touchMode||dialog){if(!arcade?.active&&document.pointerLockElement===game)releaseWalkLock()}
+}
+function play(lock=!touchMode){
   closePanel(false);active=true;$('launch').hidden=true
   document.body.classList.add('playing')
-  if(lock)lockMouse()
+  if(lock&&!touchMode)lockMouse()
   wakeAudio()
 }
 function clearKeys(){
-  key.clear();aimFinger=null;stickFinger=null;stickX=stickZ=edgeTurn=0
-  $('stick').firstElementChild.style.transform=''
+  key.clear();const aim=lookDrag.clear(),stick=stickFinger;stickFinger=null;stickX=stickZ=edgeTurn=0;
+  safeRelease(game,aim);safeRelease($('stick'),stick);$('stick').firstElementChild.style.transform=''
 }
 function showPanel(id){
   clearKeys();if(dialog)$(dialog).hidden=true
   dialog=id;$(id).hidden=false;sound.mute(true);sampleStart=frames=0
-  if(document.pointerLockElement)document.exitPointerLock()
+  releaseWalkLock()
   if(id==='mapScreen'){
     drawMap(true,routeTo(goal))
     $('progress').textContent='الحضور  '+visited.size+' من '+lessons.length+'   ·   '+$('goal').textContent
@@ -493,7 +497,7 @@ function readOptions(){
 }
 function inputs(){
   if(mobile)$('showWallet').textContent='محفظة الطالب'
-  $('play').onclick=()=>play()
+  $('play').onclick=e=>{notePointer(e);play(!touchMode)}
   $('use').onclick=use
   $('respawn').onclick=respawn
   $('showWallet').onclick=$('wallet').onclick=()=>openDesk('wallet')
@@ -534,47 +538,51 @@ function inputs(){
     spawn(Number(el.dataset.spawn));play()
   }
   for(const el of document.querySelectorAll('.overlay'))el.onclick=e=>{if(e.target===el&&dialog!=='roadDeath')closePanel()}
+  window.addEventListener('pointerdown',notePointer,true)
   document.addEventListener('pointerlockchange',()=>{
-    if(arcade?.active||(!document.pointerLockElement&&performance.now()<ignoreDriveUnlockUntil))return
-    edgeTurn=0
+    if(arcade?.active)return;edgeTurn=0
     if(document.pointerLockElement===game){
-      lockedAt=performance.now();fallbackTip=false;aimFinger=null
-      if(dialog)document.exitPointerLock()
+      if(touchMode||dialog){releaseWalkLock();return}
+      walkHadLock=true;lockedAt=performance.now();lockPending=false;fallbackTip=false;safeRelease(game,lookDrag.clear());return
     }
-    if(!document.pointerLockElement&&active&&!dialog)showPanel('menu')
+    const had=walkHadLock;walkHadLock=false;lockPending=false
+    if(pauseAfterUnlock({hadLock:had,active,dialog,touch:touchMode,arcade:arcade?.active,now:performance.now(),ignoreUntil:Math.max(walkUnlockUntil,ignoreDriveUnlockUntil)}))showPanel('menu')
+    else if(active&&!dialog&&!touchMode)fallbackTip=true
   })
-  document.addEventListener('pointerlockerror',()=>{if(document.pointerLockElement!==game)fallbackTip=true})
+  document.addEventListener('pointerlockerror',()=>{if(document.pointerLockElement!==game&&!touchMode){lockPending=false;fallbackTip=true}})
   document.addEventListener('mousemove',e=>{
-    if(!active||dialog)return
+    if(!active||dialog||touchMode||arcade?.active)return
     if(document.pointerLockElement===game){
-      // Some Windows browsers report the cursor warp to the screen centre
-      // as real mouse motion during pointer capture.
       if(e.isTrusted&&performance.now()-lockedAt<220&&Math.hypot(e.movementX,e.movementY)>100)return
       look(e.movementX,e.movementY)
-    }else if(!mobile&&!lockPending&&fallbackTip){
-      edgeTurn=0
-      if(e.target!==game||e.sourceCapabilities?.firesTouchEvents)return
+    }else if(!lockPending&&fallbackTip){
+      edgeTurn=0;if(e.target!==game||e.sourceCapabilities?.firesTouchEvents)return
       look(e.movementX,e.movementY)
       const margin=Math.min(innerWidth*.06,65)
       edgeTurn=clamp((e.clientX-innerWidth+margin)/margin,0,1)*2-clamp((margin-e.clientX)/margin,0,1)*2
     }
   })
-  game.onpointerleave=()=>{edgeTurn=0}
-  game.oncontextmenu=e=>e.preventDefault()
-  game.onpointerdown=e=>{
+  game.onpointerleave=()=>{edgeTurn=0};game.oncontextmenu=e=>e.preventDefault()
+  game.addEventListener('pointerdown',e=>{
     if(arcade?.active||dialog||!ready)return
-    if(e.pointerType==='mouse'&&e.button===0&&document.pointerLockElement===game&&active)pranks.game.fire()
-    if(!active||e.pointerType==='mouse'&&!document.pointerLockElement)play(e.pointerType==='mouse')
-    if(e.pointerType!=='mouse'&&!document.pointerLockElement&&aimFinger===null){
-      aimFinger={id:e.pointerId,x:e.clientX,y:e.clientY};game.setPointerCapture(e.pointerId)
+    if(e.pointerType==='touch'||e.pointerType==='pen'){
+      e.preventDefault();notePointer(e);if(!active)play(false);
+      if(lookDrag.begin(e.pointerId,e.clientX,e.clientY,{replace:e.isPrimary===true}))safeCapture(game,e.pointerId);return
     }
-  }
-  game.onpointermove=e=>{
-    if(arcade?.active)return
-    if(aimFinger?.id!==e.pointerId||document.pointerLockElement||dialog)return
-    look(e.clientX-aimFinger.x,e.clientY-aimFinger.y,true);aimFinger.x=e.clientX;aimFinger.y=e.clientY
-  }
-  game.onlostpointercapture=game.onpointerup=e=>{if(e.pointerId===aimFinger?.id)aimFinger=null}
+    if(e.pointerType==='mouse'&&e.button===0&&document.pointerLockElement===game&&active){pranks.game.fire();return}
+    if(!active||!document.pointerLockElement)play(!touchMode)
+  },{passive:false})
+  // Listen at window level too: Android can lose capture when another finger lands
+  // on a HUD button, or when a touch stream is cancelled by the OS.
+  window.addEventListener('pointermove',e=>{
+    if(arcade?.active||dialog||!active||!touchMode||!['touch','pen'].includes(e.pointerType))return
+    if(lookDrag.id===null&&e.target===game&&e.buttons>0&&e.pointerId!==stickFinger){lookDrag.begin(e.pointerId,e.clientX,e.clientY);return}
+    const delta=lookDrag.move(e.pointerId,e.clientX,e.clientY);if(!delta)return
+    if(e.cancelable)e.preventDefault();look(delta.dx,delta.dy,true)
+  },{passive:false,capture:true})
+  const endLook=e=>{if(lookDrag.end(e.pointerId))safeRelease(game,e.pointerId)}
+  for(const event of ['pointerup','pointercancel'])window.addEventListener(event,endLook,true)
+  game.addEventListener('lostpointercapture',e=>lookDrag.end(e.pointerId))
   window.addEventListener('keydown',e=>{
     if(arcade?.active||e.altKey||e.ctrlKey||e.metaKey||!ready)return
     const c=e.code
@@ -614,24 +622,17 @@ function inputs(){
     key.add(c)
   })
   window.addEventListener('keyup',e=>key.delete(e.code))
-  window.addEventListener('blur',()=>{
-    clearKeys();if(arcade?.active)return;if(active&&!dialog)showPanel('menu')
-  })
+  window.addEventListener('blur',()=>{clearKeys();if(arcade?.active)return;if(active&&!dialog&&!touchMode&&walkHadLock)showPanel('menu')})
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){clearKeys();if(!arcade?.active&&document.pointerLockElement===game)releaseWalkLock()}})
   const stick=$('stick')
-  stick.onpointerdown=e=>{
-    stickFinger=e.pointerId;stick.setPointerCapture(e.pointerId);stick.onpointermove(e)
-  }
-  stick.onpointermove=e=>{
-    if(stickFinger!==e.pointerId)return
-    const r=stick.getBoundingClientRect(),x=e.clientX-r.x-r.width*.5,z=e.clientY-r.y-r.height*.5
-    const l=Math.max(r.width*.34,Math.hypot(x,z))
-    stickX=x/l;stickZ=z/l
-    stick.firstElementChild.style.transform='translate('+stickX*r.width*.32+'px,'+stickZ*r.width*.32+'px)'
-  }
-  stick.onlostpointercapture=()=>{stickFinger=null;stickX=stickZ=0;stick.firstElementChild.style.transform=''}
-  $('jump').onpointerdown=()=>{if(!player.jump)player.dy=4.57}
-  $('run').onpointerdown=e=>{key.add('ShiftLeft');$('run').setPointerCapture(e.pointerId)}
-  $('run').onlostpointercapture=()=>key.delete('ShiftLeft')
+  function moveStick(e){if(stickFinger!==e.pointerId)return;if(e.cancelable)e.preventDefault();const r=stick.getBoundingClientRect(),x=e.clientX-r.x-r.width*.5,z=e.clientY-r.y-r.height*.5,l=Math.max(r.width*.34,Math.hypot(x,z));stickX=x/l;stickZ=z/l;stick.firstElementChild.style.transform='translate('+stickX*r.width*.32+'px,'+stickZ*r.width*.32+'px)'}
+  function endStick(e){if(stickFinger!==e.pointerId)return;stickFinger=null;stickX=stickZ=0;stick.firstElementChild.style.transform='';safeRelease(stick,e.pointerId)}
+  stick.addEventListener('pointerdown',e=>{if(dialog||arcade?.active||stickFinger!==null)return;e.preventDefault();notePointer(e);stickFinger=e.pointerId;safeCapture(stick,e.pointerId);moveStick(e)},{passive:false})
+  window.addEventListener('pointermove',moveStick,{passive:false,capture:true})
+  for(const name of ['pointerup','pointercancel'])window.addEventListener(name,endStick,true);stick.addEventListener('lostpointercapture',endStick)
+  $('jump').onpointerdown=e=>{if(active&&!dialog&&!arcade?.active){e.preventDefault();if(!player.jump)player.dy=4.57}}
+  let runId=null;$('run').onpointerdown=e=>{if(!active||dialog||arcade?.active)return;e.preventDefault();runId=e.pointerId;key.add('ShiftLeft');safeCapture($('run'),e.pointerId)}
+  const endRun=e=>{if(runId!==e.pointerId)return;runId=null;key.delete('ShiftLeft');safeRelease($('run'),e.pointerId)};for(const name of ['pointerup','pointercancel'])window.addEventListener(name,endRun,true);$('run').addEventListener('lostpointercapture',endRun)
   window.addEventListener('resize',resolution)
 }
 let previous=0
@@ -711,7 +712,7 @@ async function init(){
    parkingHint(v,spot){if(!ready||dialog||pranks.game.ending)return;if(v.distance<=3.2&&!indoor()){if(!active)play(false);arcade.enter(v.type);return}if(!spot){notice('لا يوجد مكان فارغ قرب المركبة حالياً');return}club.stop();pranks.game.clear();floor=null;clearKeys();Object.assign(player,spot);player.yaw=Math.atan2(v.state.x-spot.x,-(v.state.z-spot.z));player.ground=groundAt(player);play(false);eye(0,0);objective();notice('وصلت للمركبات · اضغط ركوب أو E');hud()},
    update(dt,p){elapsed=advanceDrivingCampus(elapsed,dt,p,player,{traffic,door,club,animateSite,pranks,scene})},
    prepare(c){traffic.prepare(c)}},
-   onEnter(){clearKeys();club.stop();pranks.game.clear();pranks.game.equip(null);sound.mute(true);if(document.pointerLockElement)document.exitPointerLock();},
+   onEnter(){clearKeys();club.stop();pranks.game.clear();pranks.game.equip(null);sound.mute(true);releaseWalkLock();},
    onExit(dest){ignoreDriveUnlockUntil=performance.now()+500;clearKeys();if(dialog){$(dialog).hidden=true;dialog=null};if(dest){floor=null;Object.assign(player,dest);player.ground=groundAt(player);active=true;objective()}if(active){$('launch').hidden=true;document.body.classList.add('playing');wakeAudio()}eye(0,0);renderOnce=true}});
   $('colorPrank').onclick=()=>{if(!ready||arcade.active)return;if(!active)play(false);pranks.game.equip(pranks.game.held==='blaster'?null:'blaster');notice(pranks.game.held?'مسدس ألوان للمقالب · الأهداف بطّات فقط':'تم إخفاء الألوان')};
   phone=createPhone({

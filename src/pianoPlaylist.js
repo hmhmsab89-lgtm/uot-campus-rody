@@ -6,7 +6,7 @@ export function visibleSlots(extras,files){return namedPianoSlots.filter(t=>!ext
 const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export function clockTime(s){if(!Number.isFinite(s))return '—:—';s=Math.floor(Math.max(0,s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
 // A private, same-site manifest may list files supplied by the user. Public deployments ship an empty manifest.
-export function cleanTracks(data){return (Array.isArray(data?.tracks)?data.tracks:[]).filter(t=>typeof t.id==='string'&&/^[a-z0-9_-]+$/i.test(t.id)&&typeof t.name==='string'&&typeof t.file==='string'&&/^[a-z0-9_-]+\.(mp3|m4a|wav|ogg)$/i.test(t.file)&&!pianoTracks.some(p=>p.id===t.id)).map(t=>({id:'private-'+t.id,name:t.name.slice(0,90),file:t.file,duration:Number.isFinite(+t.duration)?+t.duration:0,detail:'مقطوعة من ملفاتك'}))}
+export function cleanTracks(data){return (Array.isArray(data?.tracks)?data.tracks:[]).filter(t=>typeof t.id==='string'&&/^[a-z0-9_-]+$/i.test(t.id)&&typeof t.name==='string'&&typeof t.file==='string'&&/^[a-z0-9_-]+\.(mp3|m4a|wav|ogg)$/i.test(t.file)&&!pianoTracks.some(p=>p.id===t.id)).map(t=>({id:'private-'+t.id,name:t.name.slice(0,90),file:t.file,duration:Number.isFinite(+t.duration)?+t.duration:0,detail:t.artist==='Rody'?'عزف Rody · تسجيله الخاص':'مقطوعة من ملفاتك'}))}
 export function createPianoPlaylist({sound,show,close,onSelected,onStop,notice}){
  const db=fileStore(),list=$('pianoTracks'),status=$('pianoStatus'),file=$('pianoUpload');let files=[],extras=[],busy=false,current='garden',loadedManifest=false,pendingSlot=null;
  async function refresh(){try{files=(await db.list()).filter(x=>x.kind==='piano-track')}catch{files=[]}

@@ -1,1 +1,28 @@
-{"tracks":[]}
+{
+  "tracks": [
+    {
+      "id": "interstellar",
+      "name": "Interstellar",
+      "file": "interstellar.mp3",
+      "duration": 159.87,
+      "artist": "Rody",
+      "recording": "User-provided piano performance"
+    },
+    {
+      "id": "floating",
+      "name": "Floating in River",
+      "file": "floating.mp3",
+      "duration": 69.59,
+      "artist": "Rody",
+      "recording": "User-provided piano performance"
+    },
+    {
+      "id": "comptine",
+      "name": "Comptine",
+      "file": "comptine.mp3",
+      "duration": 35.97,
+      "artist": "Rody",
+      "recording": "User-provided piano performance"
+    }
+  ]
+}
