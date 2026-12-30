@@ -21,6 +21,7 @@
       <button id="fullscreen" title="ملء الشاشة (F)" aria-label="ملء الشاشة"><svg viewBox="0 0 24 24"><path d="M4 9V5q0-1 1-1h4m6 0h4q1 0 1 1v4m0 6v4q0 1-1 1h-4m-6 0H5q-1 0-1-1v-4"/></svg></button>
     </div>
     <button id="phoneOpen" title="الموبايل (N)" aria-label="فتح الموبايل"><svg viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M10 5h4M11 19h2"/></svg>موبايل</button>
+    <button id="locationMarkerOpen" title="تحديد موقع التعديل (L)" aria-label="تحديد موقع التعديل"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v5m0 10v5M2 12h5m10 0h5"/></svg>تحديد موقع</button>
     <aside id="musicCard" hidden>
       <div class="equalizer" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
       <div><strong id="performanceName">يوسف ورودي · استراحة الحديقة</strong><output dir="ltr" id="songTime"></output></div>
@@ -69,6 +70,7 @@
  <div id="arcadeAim" hidden>+</div><div class="arcade-help">WASD / تحكم • اسحب للنظر • V تبديل الكامرا • E نزول</div>
  </div>
  <div class="overlay" id="pianoPanel" hidden><section class="piano-panel"><header><h1>🎹 مقطوعات Rody</h1><button aria-label="إغلاق" data-close>×</button></header><p id="pianoStatus" role="status">اختر مقطوعة ورودي يبدأ يعزفها</p><div id="pianoTracks"></div><button id="pianoStop" class="piano-stop">■ إيقاف العزف</button><label class="piano-add">＋ أضف ملف صوت من جهازك<input id="pianoUpload" type="file" accept="audio/*,.mp3,.wav,.ogg,.m4a,.aac,.flac" multiple></label><small class="piano-note">ملفاتك الصوتية محفوظة على جهازك فقط. أضف المقاطع التي تملك حق استخدامها.</small></section></div>
+  <div class="overlay" id="locationMarker" hidden><section dir="rtl"><header><h1>📍 تحديد موقع التعديل</h1><button aria-label="إغلاق" data-close>×</button></header><p>وجّه المؤشر إلى المكان الناقص قبل فتح هذه النافذة. هذه إحداثيات داخل اللعبة وليست GPS حقيقية.</p><img id="markerPreview" alt="لقطة من مكان التعديل" hidden><input id="markerNote" maxlength="300" type="text" placeholder="ملاحظة: مثلاً هنا أضف طاولة"><textarea id="markerOutput" dir="ltr" readonly aria-label="الإحداثيات والاتجاه"></textarea><p id="markerStatus" role="status"></p><div class="marker-actions"><button id="markerCopy">نسخ الإحداثيات</button><button id="markerDownload">تنزيل لقطة</button><button id="markerBack">رجوع للعبة</button></div></section></div>
  <div class="overlay" id="menu" hidden>
     <section>
       <header><h1>إيقاف مؤقت</h1><button aria-label="إغلاق" data-close>×</button></header>

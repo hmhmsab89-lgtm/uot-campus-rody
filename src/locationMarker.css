@@ -1,0 +1,12 @@
+#locationMarkerOpen{position:absolute;top:calc(var(--pad) + 53px);right:calc(var(--pad) + 102px);min-height:38px;padding:8px 12px;gap:5px;display:flex;align-items:center;background:#27473de8;color:#e6ffdf;border:1px solid #b8e79c91;border-radius:11px;font-size:13px;white-space:nowrap}
+#locationMarkerOpen svg{width:17px;height:20px}body.arcade-active #locationMarkerOpen{display:none!important}
+#locationMarker section{width:min(700px,100%);max-height:96dvh;overflow-y:auto;touch-action:pan-y;padding:18px;border-radius:17px}
+#locationMarker header{margin-bottom:6px}#locationMarker h1{font-size:22px;color:#d9f5d9}#locationMarker p{margin:6px 0;font-size:13px;color:#bfccd1;line-height:1.55}
+#markerPreview{width:100%;height:clamp(95px,26dvh,240px);object-fit:contain;border-radius:10px;background:#071419;display:block;margin:8px 0}
+#markerNote,#markerOutput{width:100%;display:block;background:#0e1d25;color:#e5eff5;border:1px solid #6c868b80;min-height:38px;padding:10px;resize:vertical;user-select:text;touch-action:auto;border-radius:8px;font:inherit}
+#markerNote{margin:8px 0}#markerOutput{font:12px/1.45 monospace;direction:ltr;min-height:100px;height:clamp(100px,21dvh,170px);white-space:pre-wrap}
+.marker-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.marker-actions button{flex:1 1 115px;padding:11px 8px;border:1px solid #9abcaa78;background:#264c44;font-size:14px;min-height:42px;white-space:nowrap}
+.marker-actions button:first-child{background:#c0e5a2;color:#173125;font-weight:800}
+#markerStatus{color:#d7f9c8!important}
+@media(max-width:470px){#locationMarkerOpen{right:calc(var(--pad) + 76px);top:calc(var(--pad) + 44px);font-size:11px;min-height:32px;padding:5px 8px}#locationMarker section{padding:13px}#markerPreview{height:20dvh}}
+html:has(#locationMarker:not([hidden])),body:has(#locationMarker:not([hidden])),#locationMarker{touch-action:pan-y}

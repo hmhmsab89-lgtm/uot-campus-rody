@@ -21,6 +21,8 @@ import {bakeCourtyard,skyDome} from './daylight.js'
 import {createArcade} from './arcade.js'
 import {advanceDrivingCampus} from './campusClock.js'
 import {createPhone} from './phone.js'
+import {createLocationMarker,markerData,pickLocation} from './locationMarker.js'
+import './locationMarker.css'
 import {createLookDrag,pauseAfterUnlock,safeCapture,safeRelease} from './walkInput.js'
 
 const $=id=>document.getElementById(id)
@@ -55,7 +57,7 @@ const tasks=[
   {x:25.44,z:gate.z,y:1.67,title:'اعبر البوابة الرئيسية يم الملعب'}
 ]
 let task=0,active=false,dialog=null,ready=false,elapsed=0,noticeTimer
-let renderer,scene,camera,building,traffic,animateSite,sun,guide,arcade,phone
+let renderer,scene,camera,building,traffic,animateSite,sun,guide,arcade,phone,locationMarker
 let doorOpen=0,doorWasOpen=false,muted=false,quality='auto'
 let pixelScale=1,verticalFov=65,horizontalGain=1.25,verticalGain=.95,headBob=true
 let frames=0,sampleStart=0,slow=0,fast=0,lockPending=false,edgeTurn=0
@@ -495,6 +497,7 @@ function readOptions(){
   }
   read()
 }
+function openLocationMarker(){if(!ready||dialog||arcade?.active||pranks.game.ending)return;if(!active)play(false);locationMarker?.open()}
 function inputs(){
   if(mobile)$('showWallet').textContent='محفظة الطالب'
   $('play').onclick=e=>{notePointer(e);play(!touchMode)}
@@ -586,6 +589,7 @@ function inputs(){
   window.addEventListener('keydown',e=>{
     if(arcade?.active||e.altKey||e.ctrlKey||e.metaKey||!ready)return
     const c=e.code
+    if(dialog==='locationMarker'){if(c==='Escape'){e.preventDefault();closePanel()}return}
     if(e.repeat)return
     if(dialog==='roadDeath'){
       if(c==='KeyR'||c==='Enter'||c==='Space'){e.preventDefault();respawn()}
@@ -606,6 +610,7 @@ function inputs(){
     if(!dialog&&active&&/^(KeyQ|KeyT|Digit[0-4])$/.test(c))return pranks.key(c)
     if(c==='KeyE'&&!dialog){e.preventDefault();return use()}
     if(c==='KeyN'&&!dialog){e.preventDefault();return phone?.open()}
+    if(c==='KeyL'&&!dialog){e.preventDefault();return openLocationMarker()}
     if(c==='KeyB'&&!dialog)return openDesk('wallet')
     if(c==='KeyM'){
       if(dialog==='mapScreen')closePanel()
@@ -715,6 +720,13 @@ async function init(){
    onEnter(){clearKeys();club.stop();pranks.game.clear();pranks.game.equip(null);sound.mute(true);releaseWalkLock();},
    onExit(dest){ignoreDriveUnlockUntil=performance.now()+500;clearKeys();if(dialog){$(dialog).hidden=true;dialog=null};if(dest){floor=null;Object.assign(player,dest);player.ground=groundAt(player);active=true;objective()}if(active){$('launch').hidden=true;document.body.classList.add('playing');wakeAudio()}eye(0,0);renderOnce=true}});
   $('colorPrank').onclick=()=>{if(!ready||arcade.active)return;if(!active)play(false);pranks.game.equip(pranks.game.held==='blaster'?null:'blaster');notice(pranks.game.held?'مسدس ألوان للمقالب · الأهداف بطّات فقط':'تم إخفاء الألوان')};
+  locationMarker=createLocationMarker({show:showPanel,close:closePanel,notice,
+   capture(){const world=indoor()?inside.scene:scene;if(camera.parent!==world)world.add(camera);if(!indoor())traffic.prepare(camera);renderer.render(world,camera);
+    const pick=pickLocation(world,camera),data=markerData({player,floor,area:locationLabel(),...pick});
+    const c=document.createElement('canvas'),scale=Math.min(1,1400/Math.max(game.width,game.height));c.width=Math.max(1,Math.round(game.width*scale));c.height=Math.max(1,Math.round(game.height*scale));c.getContext('2d').drawImage(game,0,0,c.width,c.height);
+    return {data,image:c.toDataURL('image/jpeg',.90)}
+   }});
+  $('locationMarkerOpen').onclick=openLocationMarker;
   phone=createPhone({
    onOpen(){showPanel('phone');renderOnce=true},
    onClose(){if(dialog==='phone'){dialog=null;clearKeys();wakeAudio();renderOnce=true}},
