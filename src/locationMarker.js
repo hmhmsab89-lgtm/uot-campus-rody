@@ -21,7 +21,7 @@ export function pickLocation(scene,camera){
  if(result){let o=result.object;while(o&&o!==scene){if(o.name){object=o.name.slice(0,100);break}o=o.parent}}
  return {camera:pos,direction,hit:result?{position:result.point,distance:result.distance,object}:null}
 }
-export function createLocationMarker({capture,show,close,notice}){
+export function createLocationMarker({capture,show,close,notice,fly=()=>{}}){
  let data=null,snapshot=null,anchor=null,mode="walk",pending=0;
  const note=$('markerNote'),output=$('markerOutput'),status=$('markerStatus'),preview=$('markerPreview');
  function refresh(){if(data)output.value=markerText(data,note.value)}
@@ -31,8 +31,9 @@ export function createLocationMarker({capture,show,close,notice}){
  const controls=$('markerDroneControls'),sliders=['droneAzimuth','droneElevation','droneDistance'].map($);
  function settings(){return {azimuth:Number(sliders[0].value),elevation:Number(sliders[1].value),distance:Number(sliders[2].value)}}
  function updateValues(){sliders.forEach((el,i)=>$(el.id+'Value').textContent=el.value+(i===2?' m':'°'))}
- function renderDrone(){clearTimeout(pending);if(mode!=='drone'||!anchor)return;updateValues();status.textContent='جاري تحديث زاوية التصوير…';try{apply(capture(settings(),anchor.data));status.textContent='درون افتراضي · نفس النقطة، زاوية جديدة ✓'}catch{status.textContent='تعذّر تحديث المعاينة؛ جرّب زاوية ثانية.'}}
- function setMode(next){clearTimeout(pending);if(!anchor)return;if(next==='drone'&&!anchor.data.target){status.textContent='حدد نقطة واضحة بالمؤشر أولاً ثم افتح الدرون.';return}mode=next;controls.hidden=mode!=='drone';modeButtons.forEach((el,i)=>{const active=(i===1)===(mode==='drone');el.classList.toggle('selected',active);el.setAttribute('aria-pressed',String(active))});if(mode==='drone')renderDrone();else{apply(anchor);status.textContent=anchor.data.target?'تم تحديد النقطة أمام المؤشر.':'وجّه المؤشر على الأرض أو الجدار لتحديد نقطة مستهدفة.'}}
+ function renderDrone(){clearTimeout(pending);if(mode!=='drone'||!anchor?.data.target)return;updateValues();status.textContent='جاري تحديث زاوية التصوير…';try{apply(capture(settings(),anchor.data));status.textContent='درون افتراضي · نفس النقطة، زاوية جديدة ✓'}catch{status.textContent='تعذّر تحديث المعاينة؛ جرّب زاوية ثانية.'}}
+ function setMode(next){clearTimeout(pending);if(!anchor)return;if(next==='drone'&&!anchor.data.target){mode='drone';controls.hidden=false;modeButtons.forEach((el,i)=>{el.classList.toggle('selected',i===1);el.setAttribute('aria-pressed',String(i===1))});status.textContent='حرّك الدرون وحدد نقطة من زاوية جديدة.';return}mode=next;controls.hidden=mode!=='drone';modeButtons.forEach((el,i)=>{const active=(i===1)===(mode==='drone');el.classList.toggle('selected',active);el.setAttribute('aria-pressed',String(active))});if(mode==='drone')renderDrone();else{apply(anchor);status.textContent=anchor.data.target?'تم تحديد النقطة أمام المؤشر.':'وجّه المؤشر على الأرض أو الجدار لتحديد نقطة مستهدفة.'}}
+ $('markerFly').onclick=()=>{clearTimeout(pending);fly()};
  modeButtons[0].onclick=()=>setMode('walk');modeButtons[1].onclick=()=>setMode('drone');
  sliders.forEach(el=>{el.addEventListener('input',()=>{updateValues();clearTimeout(pending);$('markerDownload').disabled=true;pending=setTimeout(renderDrone,140)});el.addEventListener('change',renderDrone)});
  for(const [id,a,e] of [['droneTop',0,88],['droneLeft',-90,20],['droneRight',90,20],['droneFront',0,20]])$(id).onclick=()=>{sliders[0].value=a;sliders[1].value=e;renderDrone()};
@@ -49,5 +50,5 @@ export function createLocationMarker({capture,show,close,notice}){
   const a=document.createElement('a');a.href=c.toDataURL('image/jpeg',.91);a.download='UOT-location-'+Date.now()+'.jpg';a.click();status.textContent='تم تجهيز الصورة مع الإحداثيات.'
  };im.src=snapshot};
  $('markerBack').onclick=()=>{clearTimeout(pending);mode='walk';close()};
- return {open,cancel(){clearTimeout(pending);mode='walk'}};
+ return {open,cancel(){clearTimeout(pending);mode='walk'},acceptFlight(result){clearTimeout(pending);mode='flight';controls.hidden=false;apply(result);status.textContent=result.data.target?'تم التقاط لقطة من الدرون مع النقطة الجديدة ✓':'تم التقاط لقطة من الدرون؛ صوّب على سطح قريب لتحديد نقطة.';show('locationMarker')},returnFlight(){show('locationMarker')}};
 }

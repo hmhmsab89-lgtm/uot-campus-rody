@@ -24,6 +24,7 @@ import {createPhone} from './phone.js'
 import {createLocationMarker,markerData,pickLocation} from './locationMarker.js'
 import './locationMarker.css'
 import {markerOrbitCamera} from './markerDrone.js'
+import {createInspectionFlight} from './markerFlight.js'
 import {createLookDrag,pauseAfterUnlock,safeCapture,safeRelease} from './walkInput.js'
 
 const $=id=>document.getElementById(id)
@@ -58,7 +59,7 @@ const tasks=[
   {x:25.44,z:gate.z,y:1.67,title:'اعبر البوابة الرئيسية يم الملعب'}
 ]
 let task=0,active=false,dialog=null,ready=false,elapsed=0,noticeTimer
-let renderer,scene,camera,building,traffic,animateSite,sun,guide,arcade,phone,locationMarker
+let renderer,scene,camera,building,traffic,animateSite,sun,guide,arcade,phone,locationMarker,markerFlight
 let doorOpen=0,doorWasOpen=false,muted=false,quality='auto'
 let pixelScale=1,verticalFov=65,horizontalGain=1.25,verticalGain=.95,headBob=true
 let frames=0,sampleStart=0,slow=0,fast=0,lockPending=false,edgeTurn=0
@@ -591,6 +592,7 @@ function inputs(){
   window.addEventListener('keydown',e=>{
     if(arcade?.active||e.altKey||e.ctrlKey||e.metaKey||!ready)return
     const c=e.code
+    if(dialog==='droneFlight'){if(c==='Escape'){e.preventDefault();markerFlight?.close()}return}
     if(dialog==='locationMarker'){if(c==='Escape'){e.preventDefault();closePanel()}return}
     if(e.repeat)return
     if(dialog==='roadDeath'){
@@ -647,6 +649,7 @@ function tick(now){
   const dt=clamp((now-previous)/1000,.001,.085);previous=now
   requestAnimationFrame(tick)
   if(arcade?.active){arcade.frame(dt);return}
+  if(dialog==='droneFlight'){if(renderOnce){markerFlight?.invalidate();renderOnce=false}markerFlight?.frame(dt);return}
   if(dialog&&!renderOnce)return
   if(!dialog){
     performanceSample(now)
@@ -722,7 +725,14 @@ async function init(){
    onEnter(){clearKeys();club.stop();pranks.game.clear();pranks.game.equip(null);sound.mute(true);releaseWalkLock();},
    onExit(dest){ignoreDriveUnlockUntil=performance.now()+500;clearKeys();if(dialog){$(dialog).hidden=true;dialog=null};if(dest){floor=null;Object.assign(player,dest);player.ground=groundAt(player);active=true;objective()}if(active){$('launch').hidden=true;document.body.classList.add('playing');wakeAudio()}eye(0,0);renderOnce=true}});
   $('colorPrank').onclick=()=>{if(!ready||arcade.active)return;if(!active)play(false);pranks.game.equip(pranks.game.held==='blaster'?null:'blaster');notice(pranks.game.held?'مسدس ألوان للمقالب · الأهداف بطّات فقط':'تم إخفاء الألوان')};
-  locationMarker=createLocationMarker({show:showPanel,close:closePanel,notice,
+  const markerWorld=()=>indoor()?inside.scene:scene;
+  const renderInspection=c=>{const world=markerWorld();if(!indoor())traffic.prepare(c);renderer.render(world,c)};
+  markerFlight=createInspectionFlight({root:$('droneFlight'),source:()=>camera,world:markerWorld,render:renderInspection,show:showPanel,back(){locationMarker.returnFlight();renderInspection(camera)},onShot(result){locationMarker.acceptFlight(result);renderInspection(camera)},
+   capture(c){const world=markerWorld();renderInspection(c);const pick=pickLocation(world,c);if(pick.hit?.distance>7)pick.hit=null;
+    const data=markerData({player,floor,area:locationLabel(),...pick}),d=pick.direction;data.yawRadians=Math.atan2(d.x,-d.z);data.pitchRadians=Math.asin(d.y);data.yawDegrees=Math.round(data.yawRadians*180/Math.PI*1000)/1000;data.pitchDegrees=Math.round(data.pitchRadians*180/Math.PI*1000)/1000;data.view={mode:'virtual-inspection',azimuth:data.yawDegrees,elevation:data.pitchDegrees};
+    const shot=document.createElement('canvas'),scale=Math.min(1,1400/Math.max(game.width,game.height));shot.width=Math.max(1,Math.round(game.width*scale));shot.height=Math.max(1,Math.round(game.height*scale));shot.getContext('2d').drawImage(game,0,0,shot.width,shot.height);return {data,image:shot.toDataURL('image/jpeg',.90)}
+   }});
+  locationMarker=createLocationMarker({show:showPanel,close:closePanel,notice,fly:()=>markerFlight.open(),
    capture(settings=null,anchor=null){const world=indoor()?inside.scene:scene;if(camera.parent!==world)world.add(camera);
     world.updateMatrixWorld(true);let preview=camera,orbit=null;
     if(settings&&anchor?.target){const focus=new T.Vector3().copy(anchor.target.position);const base=Math.atan2(anchor.camera.x-focus.x,anchor.camera.z-focus.z);orbit=markerOrbitCamera(camera,world,focus,base,settings);preview=orbit.camera}

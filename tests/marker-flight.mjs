@@ -1,0 +1,17 @@
+import * as T from 'three';
+import assert from 'node:assert/strict';
+import {inspectionMotion} from '../src/markerFlight.js';
+import fs from 'node:fs';
+const scene=new T.Scene(),cam=new T.PerspectiveCamera(60,1,.1,100);
+cam.position.set(0,2,0);cam.lookAt(0,2,-1);cam.updateMatrixWorld(true);
+const origin=cam.position.clone();
+assert(inspectionMotion(cam,origin,{forward:1},.08,scene));assert(cam.position.z<0);
+const z=cam.position.z;inspectionMotion(cam,origin,{right:1,up:1},.08,scene);assert(cam.position.x>0&&cam.position.y>2&&cam.position.z===z);
+for(let i=0;i<80;i++)inspectionMotion(cam,origin,{forward:1},.08,scene);assert(cam.position.distanceTo(origin)<=7.00001);
+cam.position.copy(origin);cam.updateMatrixWorld(true);const wall=new T.Mesh(new T.BoxGeometry(10,5,.1),new T.MeshBasicMaterial());wall.position.set(0,2,-1);scene.add(wall);scene.updateMatrixWorld(true);
+for(let i=0;i<20;i++)inspectionMotion(cam,origin,{forward:1},.08,scene);assert(cam.position.z>-.8);
+assert.deepEqual(origin.toArray(),[0,2,0]);
+const html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
+for(const id of ['droneFlight','droneFlightShot','droneFlightBack','droneLook','markerFly','droneFlightRange'])assert.equal((html.match(new RegExp('id="'+id+'"','g'))||[]).length,1);
+for(const key of ['forward','back','left','right','up','down'])assert(html.includes('data-flight-move="'+key+'"'));
+console.log('Local free camera movement, altitude/radius bounds, wall stop, independent player origin and touch controls passed');

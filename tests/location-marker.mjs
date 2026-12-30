@@ -16,7 +16,7 @@ assert(markerText(d,'مقاعد جديدة').includes('مقاعد جديدة'));
 cam.lookAt(15.45,1.65,5);const miss=pickLocation(scene,cam);assert.equal(miss.hit,null);
 const html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
 for(const id of ['locationMarkerOpen','locationMarker','markerNote','markerOutput','markerPreview','markerCopy','markerDownload','markerBack','markerStatus'])assert.equal((html.match(new RegExp('id="'+id+'"','g'))||[]).length,1,id);
-const nodes={};for(const id of ['markerNote','markerOutput','markerPreview','markerCopy','markerDownload','markerBack','markerStatus','markerWalkMode','markerDroneMode','markerDroneControls','droneAzimuth','droneElevation','droneDistance','droneAzimuthValue','droneElevationValue','droneDistanceValue','droneTop','droneLeft','droneRight','droneFront'])nodes[id]={id,value:'',hidden:true,classList:{toggle(){}},setAttribute(){},addEventListener(){},select(){},focus(){}};
+const nodes={};for(const id of ['markerNote','markerOutput','markerPreview','markerCopy','markerDownload','markerBack','markerStatus','markerWalkMode','markerDroneMode','markerDroneControls','droneAzimuth','droneElevation','droneDistance','droneAzimuthValue','droneElevationValue','droneDistanceValue','droneTop','droneLeft','droneRight','droneFront','markerFly'])nodes[id]={id,value:'',hidden:true,classList:{toggle(){}},setAttribute(){},addEventListener(){},select(){},focus(){}};
 for(const id of Object.keys(nodes))assert(html.includes('id="'+id+'"'),id);
 const focus=new T.Vector3(15.45,1.65,-19.9),initial=cam.position.clone();
 const top=orbitPose(focus,0,{azimuth:0,elevation:88,distance:7});assert(top.position.y>focus.y+6.9);assert(top.position.distanceTo(focus)<=7.00001);
