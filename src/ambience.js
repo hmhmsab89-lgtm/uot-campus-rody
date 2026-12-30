@@ -1,5 +1,3 @@
-import pianoFile from './assets/rody-piano.mp3?inline'
-import eveningFile from './assets/rody-piano-evening.mp3?inline'
 import catFile from './assets/cat.mp3?inline'
 
 // Original procedural piano vignette and game cat effect. Decode once using
@@ -13,7 +11,7 @@ export function createAmbience() {
   }
   async function setPerformance(source){
     if(!ctx)resume();if(!ctx)return false;const rev=++performanceRevision;
-    try{const b=source==='garden'?await decode(pianoFile):source==='evening'?await decode(eveningFile):source instanceof Blob?await ctx.decodeAudioData(await source.arrayBuffer()):null;if(!b||rev!==performanceRevision)return false;silence();piano=b;return true}catch{return false}
+    try{const b=source instanceof Blob?await ctx.decodeAudioData(await source.arrayBuffer()):null;if(!b||rev!==performanceRevision)return false;silence();piano=b;return true}catch{return false}
   }
   function silence(){
     if(!track)return
@@ -88,7 +86,6 @@ export function createAmbience() {
         master = ctx.createGain()
         master.gain.value = 0
         master.connect(ctx.destination)
-        decode(pianoFile).then(b=>{if(!performanceRevision)piano=b}).catch(()=>console.warn('Piano unavailable'))
         decode(catFile).then(b=>{meow=b}).catch(()=>console.warn('Cat sound unavailable'))
         noise = ctx.createBuffer(1,ctx.sampleRate*3,ctx.sampleRate)
         const samples = noise.getChannelData(0)
@@ -209,7 +206,8 @@ export function createAmbience() {
     o.start(t);o.stop(t+.16)
   }
   return {resume,mute,update,door,impact,effect,concert,purr,silence,setPerformance,performanceMotion,
-    get duration(){return piano?.duration??25.6},
+    get duration(){return piano?.duration??0},
+    get hasPerformance(){return !!piano},
     get performing(){return !!track},
     get ready(){return !!(piano&&meow)}
   }

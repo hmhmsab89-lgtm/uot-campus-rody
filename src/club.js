@@ -52,7 +52,7 @@ export function createClub({scene,blocks,solid,sound,player,notice,show,close,re
   solid(yousef.x+.06,yousef.z-.04,.7,.67)
   const desk=createMurtadha(scene,murtadha,solid)
   const crowd=audience(scene)
-  let cats,position=null,arrived=false,clock=-1
+  let cats,position=null,arrived=false,clock=-1,performanceRequest=0
   const seen=new Set()
   let access=false,radar=false
   const save=()=>{
@@ -75,11 +75,14 @@ export function createClub({scene,blocks,solid,sound,player,notice,show,close,re
   }
   const playlist=createPianoPlaylist({sound,show,close,notice,onSelected(name){$('performanceName').textContent='رودي · '+name;start()},onStop(){stop();arrived=true;notice('تم إيقاف العزف')}})
   function stop(){
-    sound.silence()
+    performanceRequest++;sound.silence()
     position=null;arrived=false;clock=-1
     $('musicCard').hidden=true
   }
   function start(){
+    if(!sound.hasPerformance){
+      arrived=true;const request=++performanceRequest;playlist.ensureDefault().then(name=>{if(request===performanceRequest&&name&&distance(player,rody)<11.5){$('performanceName').textContent='رودي · '+name;start()}});return
+    }
     stop()
     arrived=true;position=0
     $('musicCard').hidden=false

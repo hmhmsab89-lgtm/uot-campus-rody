@@ -18,3 +18,5 @@ const {cleanTracks,clockTime}=await import('../src/pianoPlaylist.js');assert.equ
 console.log('Track manifest, duration formatting and grassy piano location passed');
 
 const {visibleSlots,namedPianoSlots}=await import('../src/pianoPlaylist.js');assert.equal(visibleSlots([],[]).length,3);assert(visibleSlots([],[]).every(x=>x.missing));assert.equal(visibleSlots([{id:'private-interstellar'}],[]).length,2);assert.equal(visibleSlots([],[{id:'local-comptine',duration:36}]).find(x=>x.id==='local-comptine').missing,false);console.log('Named local-only track presets verified');
+
+assert.equal((await import('../src/pianoPlaylist.js')).pianoTracks.length,0);console.log('No demo recordings remain in the playlist');

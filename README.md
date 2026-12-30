@@ -146,6 +146,6 @@ npm run build
 - Run `node tests/phone-camera.mjs`, `node tests/vehicles.mjs`, `node tests/campus-drive.mjs`, and `node tests/campus-clock.mjs` for core regression checks.
 
 ## Rody Piano
-The new seated Rody avatar beside Yusuf is modeled with procedural character geometry; no personal portrait is in the repository. Aim at Rody for his name, then interact nearby to select an original piano vignette or add an authorized local MP3/WAV. Imported tracks remain in the player's browser. Two original procedural piano tracks are included; their source is `scripts/compose-rody-piano.py`.
+The new seated Rody avatar beside Yusuf is modeled with procedural character geometry; no personal portrait is in the repository. Aim at Rody for his name, then interact nearby to select one of Rody’s recordings or add an authorized local MP3/WAV. Imported tracks remain in the player's browser. The two demo piano tracks were removed at Rody’s request; the player now uses his supplied recordings and any locally imported audio.
 
 Rody supplied and identified his three piano performance recordings for this edition. They are included exactly as supplied with consistent playback levels; no missing musical material has been generated or reconstructed.
