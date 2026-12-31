@@ -1,7 +1,7 @@
 import catFile from './assets/cat.mp3?inline'
 import {createPianoVoice} from './livePiano.js'
 import {createSportSoundPlayer} from './footballAudio.js'
-import {createFootstepCadence,createFootstepPlayer} from './footsteps.js'
+import {createFootstepCadence,createFootstepPlayer,DEFAULT_FOOTSTEP_VOLUME} from './footsteps.js'
 
 // Original procedural piano vignette and game cat effect. Decode once using
 // the same context as the campus soundscape, after the start gesture.
@@ -58,6 +58,7 @@ export function createAmbience() {
     source.connect(master);source.start()
   }
   const cadence=createFootstepCadence()
+  let footstepVolume=DEFAULT_FOOTSTEP_VOLUME
   let muted = false, bird = 5, refresh = 0
   const rand = Math.random
   const near = n => Math.max(0, Math.min(1, n))
@@ -157,12 +158,13 @@ export function createAmbience() {
       o.stop(t+.17)
     }
   }
+  function setFootstepVolume(value){if(Number.isFinite(value))footstepVolume=Math.max(0,Math.min(1,value));cadence.reset()}
   function footstepMotion(dt,distance,surface){
-    if(!active()){cadence.reset();return}
+    if(!active()||footstepVolume<=0){cadence.reset();return}
     const step=cadence.advance(dt,distance)
     if(!step)return
     if(!footstepPlayer)footstepPlayer=createFootstepPlayer(ctx,master)
-    footstepPlayer(surface,step)
+    footstepPlayer(surface,step,footstepVolume)
   }
   function update(dt,{x,z},cars=[],distance=0,indoors=false) {
     if (!active() || dt<=0) return
@@ -225,7 +227,7 @@ export function createAmbience() {
     if(!sportAudio)sportAudio=createSportSoundPlayer(ctx,master)
     sportAudio(kind,level,pan,variation)
   }
-  return {resume,mute,update,door,clap,impact,effect,sportEffect,footstepMotion,concert,purr,silence,setPerformance,performanceMotion,livePianoNote,clearLivePiano,
+  return {resume,mute,update,door,clap,impact,effect,sportEffect,footstepMotion,setFootstepVolume,concert,purr,silence,setPerformance,performanceMotion,livePianoNote,clearLivePiano,
     get duration(){return piano?.duration??0},
     get hasPerformance(){return !!piano},
     get performing(){return !!track},
