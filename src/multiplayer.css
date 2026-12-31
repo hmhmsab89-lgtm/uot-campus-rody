@@ -77,3 +77,22 @@ body.arcade-active #onlineOpen,body.arcade-active #onlineVoiceHud{display:none!i
 /* HUD normally passes events through to the game canvas; the avatar selector must not. */
 #hud .launch-avatar,#hud #launchAvatar{pointer-events:auto;touch-action:manipulation;height:auto}
 #hud #launchAvatar{display:block}
+
+#pianoLiveOpen[hidden]{display:none!important}
+#pianoLiveOpen{width:100%;margin:8px 0;padding:11px;background:#25554e;border:1px solid #80dec7;border-radius:10px;color:#fff}
+.live-piano-panel{width:min(660px,calc(100vw - 18px));padding:16px;background:linear-gradient(150deg,#243b42,#142128);border:1px solid #75b8a8;touch-action:pan-y}
+.live-piano-panel header h1{font-size:21px}
+.live-piano-panel p{font-size:13px;color:#c7d9da;line-height:1.5}
+.live-piano-octave{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0}
+.live-piano-octave button,#livePianoFinish{min-height:42px;padding:8px 12px;border:1px solid #619b90;background:#29474b;color:#eefff7;border-radius:9px}
+#livePianoKeys{position:relative;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:2px;height:clamp(200px,37vh,310px);touch-action:none;user-select:none;isolation:isolate}
+#livePianoKeys button{touch-action:none;transform:none!important;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding:0 0 12px;gap:3px;overflow:hidden;min-width:0}
+#livePianoKeys .piano-white{background:linear-gradient(#fff,#d9e7e6);color:#153136;border:1px solid #9eb8b9;border-radius:0 0 8px 8px;box-shadow:inset 0 -6px 0 #ffffff71}
+#livePianoKeys .piano-black{position:absolute;top:0;transform:translateX(-50%)!important;width:8%;height:62%;background:linear-gradient(#303940,#0a1115);color:#fff;border:1px solid #071417;border-radius:0 0 5px 5px;box-shadow:0 4px 7px #0008;z-index:2}
+#livePianoKeys .down{background:#72e0ce!important;color:#173336}
+#livePianoKeys span{font-size:13px;font-weight:700}
+#livePianoKeys small{font-size:10px}
+#livePianoKeys kbd{font:10px system-ui;opacity:.62;color:inherit}
+#livePianoPanel small{color:#c9e0dc}
+#livePianoFinish{margin-top:12px;width:100%}
+@media(max-width:470px){.live-piano-panel{padding:11px}#livePianoKeys{gap:1px}#livePianoKeys .piano-black{width:9%}#livePianoKeys kbd{display:none}}

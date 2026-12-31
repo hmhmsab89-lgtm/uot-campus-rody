@@ -1,5 +1,6 @@
 import './style.css'
 import {createMultiplayer} from './multiplayer.js'
+import {createLivePiano} from './livePiano.js'
 import {createRegistration} from './registration.js'
 import {createInterior} from './interior.js'
 import {indoorMap} from './indoorMap.js'
@@ -60,7 +61,7 @@ const tasks=[
   {x:25.44,z:gate.z,y:1.67,title:'اعبر البوابة الرئيسية يم الملعب'}
 ]
 let task=0,active=false,dialog=null,ready=false,elapsed=0,noticeTimer
-let seatedReturn=null,pianoSeated=false
+let seatedReturn=null,pianoSeated=false,liveInstrument
 let renderer,scene,camera,building,traffic,animateSite,sun,guide,arcade,phone,locationMarker,markerFlight,multiplayer
 let doorOpen=0,doorWasOpen=false,muted=false,quality='auto'
 let pixelScale=1,verticalFov=65,horizontalGain=1.25,verticalGain=.95,headBob=true
@@ -425,12 +426,13 @@ function setPianoSeat(holder,self){
   club.setSeat(holder,self)
   if(self&&!pianoSeated){
     seatedReturn={x:player.x,z:player.z,yaw:player.yaw,pitch:player.pitch,ground:player.ground};pianoSeated=true
-    player.x=rody.x;player.z=rody.z;player.yaw=Math.PI-rody.yaw;player.pitch=-.25;player.jump=player.dy=0;clearKeys();eye(0,0);notice('رودي سلّمك البيانو · اختار مقطوعة')
+    player.x=rody.x;player.z=rody.z;player.yaw=Math.PI-rody.yaw;player.pitch=-.25;player.jump=player.dy=0;clearKeys();eye(0,0);notice('رودي سلّمك البيانو · اعزف بنفسك');openLiveInstrument()
   }else if(!self&&pianoSeated){
-    pianoSeated=false;if(seatedReturn)Object.assign(player,seatedReturn);seatedReturn=null;clearKeys();eye(0,0)
+    liveInstrument?.releaseAll();if(dialog==='livePianoPanel')closePanel(false);pianoSeated=false;if(seatedReturn)Object.assign(player,seatedReturn);seatedReturn=null;clearKeys();eye(0,0)
   }
 }
-function releasePianoSeat(){if(pianoSeated){multiplayer?.requestSeat(false);setPianoSeat(null,false)}}
+function openLiveInstrument(){if(!pianoSeated)return;showPanel('livePianoPanel');sound.resume();sound.mute(muted)}
+function releasePianoSeat(){if(pianoSeated){liveInstrument?.releaseAll();multiplayer?.requestSeat(false);setPianoSeat(null,false)}}
 function play(lock=!touchMode,joinPublic=true){
   const first=!active;closePanel(false);active=true;$('launch').hidden=true
   document.body.classList.add('playing')
@@ -456,6 +458,7 @@ function closePanel(relock=true){
   if(!dialog)return
   if(dialog==='desk')return registration.close()
   if(dialog==='locationMarker')locationMarker?.cancel()
+  if(dialog==='livePianoPanel')liveInstrument?.releaseAll()
   if(dialog==='lesson'){
     Object.assign(player,heldPosition);heldPosition=null;eye(0,0)
   }
@@ -609,6 +612,7 @@ function inputs(){
     if(!active&&e.target?.closest?.('#launch select,#launch button'))return
     const c=e.code
     if(dialog==='droneFlight'){if(c==='Escape'){e.preventDefault();markerFlight?.close()}return}
+    if(dialog==='livePianoPanel'){if(c==='Escape'){e.preventDefault();closePanel(false)}return}
     if(dialog==='onlinePanel'){if(c==='Escape'){e.preventDefault();closePanel(false)}return}
     if(dialog==='locationMarker'){if(c==='Escape'){e.preventDefault();closePanel()}return}
     if(e.repeat)return
@@ -716,7 +720,7 @@ async function init(){
   const textures=new Promise(resolve=>{T.DefaultLoadingManager.onLoad=resolve})
   const m=makeMaterials();materials=m
   building=college(scene,solid,m)
-  club=createClub({scene,blocks,solid,sound,player,notice,show:showPanel,close:()=>closePanel(),refresh:objective,multiplayer:()=>multiplayer})
+  club=createClub({scene,blocks,solid,sound,player,notice,show:showPanel,close:()=>closePanel(),refresh:objective,multiplayer:()=>multiplayer,canHear:()=>!indoor(),openInstrument:openLiveInstrument})
   animateSite=site(scene,solid,m)
   bakeCourtyard(scene,blocks)
   traffic=buildStreet(scene,solid)
@@ -772,10 +776,16 @@ async function init(){
   });
   $('phoneOpen').onclick=()=>{if(ready&&!arcade.active&&!dialog&&!pranks.game.ending)phone.open()};
   multiplayer=createMultiplayer({
-    show:showPanel,close:closePanel,notice,onPiano:(enabled,state,serverNow)=>club.setShared(enabled,state,serverNow),onSeat:setPianoSeat,
+    show:showPanel,close:closePanel,notice,onPiano:(enabled,state,serverNow)=>club.setShared(enabled,state,serverNow),onSeat:setPianoSeat,onPianoNote:(note,on,velocity)=>club.hearNote(note,on,velocity),
     getState(){if(!ready||!active||arcade?.active)return null;return {x:player.x,y:player.ground+player.jump,z:player.z,yaw:player.yaw,zone:floor??-1}},
     onJoin(slot){pranks.game.clear();pranks.game.equip(null);warp(0);const angle=slot*2.399963;const distance=slot?Math.min(.72,.16*Math.sqrt(slot)):0;player.x+=Math.cos(angle)*distance;player.z+=Math.sin(angle)*distance;eye(0,0);if(!active)play(false,false);notice('أنت متصل بالحرم الافتراضي · افتح أونلاين للشات')}
   })
+  liveInstrument=createLivePiano({root:$('livePianoPanel'),isActive:()=>pianoSeated,close:()=>closePanel(),send(note,on,velocity){
+    if(!multiplayer?.sendNote(note,on,velocity))return false
+    if(on){sound.resume();sound.mute(muted)}
+    club.hearNote(note,on,velocity);return true
+  }})
+  $('livePianoFinish').onclick=()=>{liveInstrument.releaseAll();multiplayer?.requestSeat(false)}
   inputs()
   club.update(0,0,false,muted)
   animateSite(0,0,player)

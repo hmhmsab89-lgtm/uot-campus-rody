@@ -1,10 +1,11 @@
 import catFile from './assets/cat.mp3?inline'
+import {createPianoVoice} from './livePiano.js'
 
 // Original procedural piano vignette and game cat effect. Decode once using
 // the same context as the campus soundscape, after the start gesture.
 export function createAmbience() {
   let ctx, master, noise, wind, road, tyres, water
-  let piano,meow,track,volume,pan,cry,performanceRevision=0,trackOrigin=0
+  let piano,meow,track,volume,pan,cry,performanceRevision=0,trackOrigin=0,liveVoice
   async function decode(file){
     const data=await (await fetch(file)).arrayBuffer()
     return ctx.decodeAudioData(data)
@@ -39,6 +40,13 @@ export function createAmbience() {
     function rms(start,end){let sum=0,n=0;for(let i=Math.max(0,start);i<Math.min(end,data.length);i+=stride){sum+=data[i]*data[i];n++}return n?Math.sqrt(sum/n):0}
     const now=rms(center-span,center+span),prev=rms(center-span*3,center-span);return Math.min(1,Math.max(0,now*3.4+Math.max(0,now-prev)*6.5));
   }
+  function livePianoNote(note,on,velocity,level=1,direction=0){
+    if(!on){liveVoice?.release(note);return}
+    if(!ctx||!active())return
+    if(!liveVoice)liveVoice=createPianoVoice(ctx,master)
+    liveVoice.play(note,velocity,level,direction)
+  }
+  function clearLivePiano(){liveVoice?.clear()}
   function purr(id){
     if(!active()||!meow)return
     if(cry&&ctx.currentTime-cry<.62)return
@@ -206,7 +214,7 @@ export function createAmbience() {
     envelope(o,t,kind==='duck'?.021:.072,.004,.153,0)
     o.start(t);o.stop(t+.16)
   }
-  return {resume,mute,update,door,impact,effect,concert,purr,silence,setPerformance,performanceMotion,
+  return {resume,mute,update,door,impact,effect,concert,purr,silence,setPerformance,performanceMotion,livePianoNote,clearLivePiano,
     get duration(){return piano?.duration??0},
     get hasPerformance(){return !!piano},
     get performing(){return !!track},

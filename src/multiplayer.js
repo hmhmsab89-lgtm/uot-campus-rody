@@ -19,7 +19,7 @@ function createAvatar(name,id,avatar){
 }
 function releaseAvatar(a){a.root.removeFromParent();a.texture.dispose();a.label.material.dispose();a.student.dispose()}
 
-export function createMultiplayer({show,close,notice,getState,onJoin,onPiano=()=>{},onSeat=()=>{}}){
+export function createMultiplayer({show,close,notice,getState,onJoin,onPiano=()=>{},onSeat=()=>{},onPianoNote=()=>{}}){
  const peers=new Map(),avatars=new Map(),blocked=new Set()
  let ws=null,id=null,room='',nickname='',joined=false,requested=false,attempt=0,retry=null,watchdog=null,endpoint='',lastPos='',unread=0,roomToken='',roomKind='public',mode='public',busy=false,spawned=false,autoStarted=false,joinEpoch=0,avatarChoice='male'
  let voiceConfirmed=false,voicePending=false,seat=null
@@ -90,6 +90,7 @@ export function createMultiplayer({show,close,notice,getState,onJoin,onPiano=()=
     if(!spawned){spawned=true;onJoin(Number.isInteger(m.slot)?m.slot:0)}onPiano(true,m.piano??null,m.serverNow);applySeat(m.seat);return
    }
    if(!joined)return
+   if(m.type==='piano-note'){if(seat?.id===m.id)onPianoNote(m.note,m.on,m.velocity);return}
    if(m.type==='seat'){applySeat(m.holder);return}
    if(m.type==='piano'){onPiano(true,m.state,m.serverNow);return}
    if(m.type==='peer'){peers.set(m.peer.id,m.peer);roster();voice.sync()}
@@ -220,5 +221,5 @@ export function createMultiplayer({show,close,notice,getState,onJoin,onPiano=()=
   }
  }
  setStatus('idle')
- return {open,leave,frame,autoPublic,requestSeat(occupy){return joined&&send({type:'seat',occupy})},get pianist(){return seat},get selfSeated(){return !!seat&&seat.id===id},playPiano(track){return joined&&send({type:'piano',track})},resetAuto(){autoStarted=false},get connected(){return joined},destroy(){clearInterval(timer);leave()}}
+ return {open,leave,frame,autoPublic,requestSeat(occupy){return joined&&send({type:'seat',occupy})},get pianist(){return seat},get selfSeated(){return !!seat&&seat.id===id},playPiano(track){return joined&&send({type:'piano',track})},sendNote(note,on,velocity){return joined&&!!seat&&seat.id===id&&send({type:'piano-note',note,on,velocity})},resetAuto(){autoStarted=false},get connected(){return joined},destroy(){clearInterval(timer);leave()}}
 }

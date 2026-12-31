@@ -46,13 +46,13 @@ function audience(scene){
   }
 }
 const record='uot.campus.break.v1'
-export function createClub({scene,blocks,solid,sound,player,notice,show,close,refresh,multiplayer=()=>null}){
+export function createClub({scene,blocks,solid,sound,player,notice,show,close,refresh,multiplayer=()=>null,canHear=()=>true,openInstrument=()=>{}}){
   const guitar=createYousef(scene,yousef)
   const pianist=createRody(scene,solid)
   solid(yousef.x+.06,yousef.z-.04,.7,.67)
   const desk=createMurtadha(scene,murtadha,solid)
   const crowd=audience(scene)
-  let holder=null,selfSeated=false;let cats,position=null,arrived=false,clock=-1,performanceRequest=0,shared=false,sharedState=null,sharedReady=false,sharedEpoch=0,receivedAt=0,serverAt=0
+  let holder=null,selfSeated=false,liveUntil=0,livePulse=0,livePhase=0;let cats,position=null,arrived=false,clock=-1,performanceRequest=0,shared=false,sharedState=null,sharedReady=false,sharedEpoch=0,receivedAt=0,serverAt=0
   const seen=new Set()
   let access=false,radar=false
   const save=()=>{
@@ -75,10 +75,11 @@ export function createClub({scene,blocks,solid,sound,player,notice,show,close,re
   }
   const playlist=createPianoPlaylist({sound,show,close,notice,onSelected(name){$('performanceName').textContent='رودي · '+name;start()},onStop(){if(shared){multiplayer()?.playPiano(null);return}stop();arrived=true;notice('تم إيقاف العزف')},isShared:()=>shared,onSharedSelect:id=>multiplayer()?.playPiano(id)})
   function setSeat(person,self){
+    if(holder?.id!==person?.id){sound.clearLivePiano();liveUntil=0}
     holder=person||null;selfSeated=!!self;pianist.setHolder(holder,selfSeated)
     const btn=$('pianoSeat');btn.hidden=!shared;btn.disabled=!!holder&&!selfSeated
     btn.textContent=selfSeated?'↗ قم من المقعد':holder?'المقعد مشغول · '+holder.name:'🎹 استأذن رودي واعزف مكانه'
-    $('pianoStand').hidden=!selfSeated
+    $('pianoStand').hidden=!selfSeated;$('pianoLiveOpen').hidden=!selfSeated
     $('pianoStand').textContent='↗ إنهاء العزف والقيام'
   }
   $('pianoSeat').onclick=()=>{
@@ -87,6 +88,14 @@ export function createClub({scene,blocks,solid,sound,player,notice,show,close,re
     if(multiplayer()?.requestSeat(!selfSeated))notice(selfSeated?'جاري إخلاء المقعد':'جاري الاستئذان من رودي…')
   }
   $('pianoStand').onclick=()=>{multiplayer()?.requestSeat(false)}
+  $('pianoLiveOpen').onclick=openInstrument
+  function hearNote(note,on,velocity){
+    if(!on){sound.livePianoNote(note,false,0);return}
+    liveUntil=performance.now()+550;livePulse=velocity;livePhase=(note-48)*.73+performance.now()/1000
+    if(!canHear()||distance(player,rody)>11.5)return
+    const d=distance(player,rody),level=clamp((11.5-d)/8.8),pan=((rody.x-player.x)*Math.cos(player.yaw)+(rody.z-player.z)*Math.sin(player.yaw))/Math.max(d,1)
+    sound.livePianoNote(note,true,velocity,level*level,pan*.8)
+  }
   function stop(){
     performanceRequest++;sound.silence()
     position=null;arrived=false;clock=-1
@@ -138,7 +147,7 @@ export function createClub({scene,blocks,solid,sound,player,notice,show,close,re
         $('songLine').style.transform='scaleX('+clamp(position/sound.duration)+')'
       }
     }
-    if(d<38){guitar(position??t,position!=null);pianist.update(t,position!=null,position??0,position!=null?sound.performanceMotion(position):0)}
+    if(d<38){guitar(position??t,position!=null);pianist.update(t,position!=null||performance.now()<liveUntil,position??livePhase,position!=null?sound.performanceMotion(position):performance.now()<liveUntil?livePulse:0)}
     if(distance(p,murtadha)<36)desk(t)
     crowd(t,dt,position!=null,position??0)
     cats.update(t,dt,p)
@@ -169,7 +178,7 @@ export function createClub({scene,blocks,solid,sound,player,notice,show,close,re
     stop();access=radar=false;seen.clear();terminal.reset()
     try{localStorage.removeItem(record)}catch{}
   }
-  return {load,update,nearby,use,stop,reset,setShared,setSeat,get pianistName(){return holder?.name||'Rody | رودي'},aimRody:camera=>pianist.aim(camera),
+  return {load,update,nearby,use,stop,reset,setShared,setSeat,hearNote,get pianistName(){return holder?.name||'Rody | رودي'},aimRody:camera=>pianist.aim(camera),
     get extras(){return access||seen.size>0},
     get radarActive(){return radar},
     get dots(){return radar?cats.cats.filter(c=>!seen.has(c.id)):null},
