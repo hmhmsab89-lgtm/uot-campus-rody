@@ -96,3 +96,13 @@ body.arcade-active #onlineOpen,body.arcade-active #onlineVoiceHud{display:none!i
 #livePianoPanel small{color:#c9e0dc}
 #livePianoFinish{margin-top:12px;width:100%}
 @media(max-width:470px){.live-piano-panel{padding:11px}#livePianoKeys{gap:1px}#livePianoKeys .piano-black{width:9%}#livePianoKeys kbd{display:none}}
+
+/* Visual hints survive dynamic button text updates. Desktop keyboard only. */
+@media (hover:hover) and (pointer:fine){
+ #hud [data-shortcut]::after{content:attr(data-shortcut);position:absolute;bottom:-5px;right:-3px;min-width:15px;min-height:13px;padding:1px 3px;border-radius:4px;background:#101d26e8;border:1px solid #92d4ce;color:#e1fff9;font:700 9px/1.1 system-ui,sans-serif;direction:ltr;text-align:center;z-index:2;pointer-events:none}
+ #hud .toolbar [data-shortcut],#hud #launch [data-shortcut]{position:relative}
+ #hud #pianoStand[data-shortcut]::after{right:4px}
+ .overlay [data-shortcut]::after,#phone [data-shortcut]::after{content:attr(data-shortcut);display:inline-flex;align-items:center;justify-content:center;margin-inline-start:7px;min-width:16px;padding:2px 4px;border:1px solid #91b4ae;border-radius:4px;background:#16282e;color:#d5fff5;font:700 10px/1.2 system-ui;direction:ltr;pointer-events:none}
+ .overlay header [data-shortcut]::after{margin-inline-start:1px}
+ .piano-track[data-shortcut]::after{margin-inline-start:0}
+}

@@ -1,6 +1,7 @@
 import './style.css'
 import {createMultiplayer} from './multiplayer.js'
 import {createLivePiano} from './livePiano.js'
+import {applyShortcutBadges,clickShortcut,walkShortcutButtons,pianoShortcutButtons,onlineShortcutButtons,instrumentShortcutButtons} from './keyboardShortcuts.js'
 import {createRegistration} from './registration.js'
 import {createInterior} from './interior.js'
 import {indoorMap} from './indoorMap.js'
@@ -20,8 +21,6 @@ import {createPranks} from './pranks.js'
 import {studentNear} from './secrets.js'
 import {campusPrompt,teaObjective,talk} from './campusLife.js'
 import {bakeCourtyard,skyDome} from './daylight.js'
-import {createArcade} from './arcade.js'
-import {advanceDrivingCampus} from './campusClock.js'
 import {createPhone} from './phone.js'
 import {createLocationMarker,markerData,pickLocation} from './locationMarker.js'
 import './locationMarker.css'
@@ -151,7 +150,7 @@ function moveBetweenZones(lastX){
 }
 function interaction(){
   if(!active)return
-  if(!indoor()){const v=arcade?.nearby(player);if(v)return {kind:'ride',type:v.type,label:v.type==='car'?'ركوب السيارة':'ركوب الماطور'};return campusPrompt(player,registration)||studentNear(player)||club.nearby()}
+  if(!indoor())return campusPrompt(player,registration)||studentNear(player)||club.nearby()
   const r=roomAt(player,floor)
   if(!r)return
   if(r.office){
@@ -163,7 +162,6 @@ function use(){
   if(dialog||pranks.game.ending)return
   const action=interaction()
   if(!action)return
-  if(action.kind==='ride')return arcade.enter(action.type)
   if(['cat','guitar','deskTech','pianist'].includes(action.kind))return club.use(action)
   if(action.student)return pranks.chat(action.student)
   if(action.kind){
@@ -329,7 +327,7 @@ function walk(dt){
   if(indoor()){
     resolve(inside.floor(floor).obstacles)
   }else{
-    resolve(blocks);resolve(movingDoor);if(arcade)resolve(arcade.parkedObstacles)
+    resolve(blocks);resolve(movingDoor);
     if(traffic.impact(p))return roadAccident()
     resolve(traffic.cars)
     const [west,north,east,south]=campusBounds
@@ -519,6 +517,7 @@ function readOptions(){
 }
 function openLocationMarker(){if(!ready||dialog||arcade?.active||pranks.game.ending)return;if(!active)play(false);locationMarker?.open()}
 function inputs(){
+  applyShortcutBadges(document)
   if(mobile)$('showWallet').textContent='محفظة الطالب'
   $('play').onclick=e=>{notePointer(e);play(!touchMode)}
   $('offlineLaunch').onclick=e=>{notePointer(e);multiplayer?.leave();play(!touchMode,false)}
@@ -610,10 +609,22 @@ function inputs(){
   window.addEventListener('keydown',e=>{
     if(arcade?.active||e.altKey||e.ctrlKey||e.metaKey||!ready)return
     if(!active&&e.target?.closest?.('#launch select,#launch button'))return
-    const c=e.code
+    const c=e.code,editable=!!e.target?.closest?.('input,textarea,select,[contenteditable=true]')
+    if(editable&&c!=='Escape')return
+    const trigger=id=>{e.preventDefault();return clickShortcut(document,id)}
     if(dialog==='droneFlight'){if(c==='Escape'){e.preventDefault();markerFlight?.close()}return}
-    if(dialog==='livePianoPanel'){if(c==='Escape'){e.preventDefault();closePanel(false)}return}
-    if(dialog==='onlinePanel'){if(c==='Escape'){e.preventDefault();closePanel(false)}return}
+    if(dialog==='livePianoPanel'){if(c==='Escape'){e.preventDefault();closePanel(false)}else if(!e.repeat&&instrumentShortcutButtons[c])trigger(instrumentShortcutButtons[c]);return}
+    if(dialog==='onlinePanel'){
+      if(c==='Escape'||c==='KeyO'){e.preventDefault();closePanel(false)}
+      else if(!e.repeat&&onlineShortcutButtons[c])trigger(onlineShortcutButtons[c])
+      return
+    }
+    if(dialog==='pianoPanel'){
+      if(c==='Escape'){e.preventDefault();closePanel()}
+      else if(!e.repeat&&pianoShortcutButtons[c])trigger(pianoShortcutButtons[c])
+      else if(!e.repeat&&/^Digit[1-3]$/.test(c)){e.preventDefault();document.querySelectorAll('#pianoTracks .piano-track')[Number(c.slice(-1))-1]?.click()}
+      return
+    }
     if(dialog==='locationMarker'){if(c==='Escape'){e.preventDefault();closePanel()}return}
     if(e.repeat)return
     if(dialog==='roadDeath'){
@@ -625,6 +636,15 @@ function inputs(){
       return
     }
     if(dialog==='desk'||pranks.game.ending)return
+    if(!dialog&&!e.repeat){
+      if(!active&&c==='Enter'){e.preventDefault();play(true);return}
+      if(!active&&c==='KeyI'){e.preventDefault();multiplayer?.leave();play(true,false);return}
+      if(walkShortcutButtons[c]){trigger(walkShortcutButtons[c]);return}
+      if(c==='KeyJ'){e.preventDefault();multiplayer?.open();if(multiplayer?.connected)clickShortcut(document,'onlineVoice');return}
+      if(c==='KeyV'){e.preventDefault();if(!clickShortcut(document,'onlineVoiceHud'))multiplayer?.open();return}
+      if(c==='KeyK'){e.preventDefault();if(pianoSeated)openLiveInstrument();else {const a=club.nearby();if(a?.kind==='pianist')club.use(a);else notice('اقترب من البيانو حتى تعزف')}return}
+    }
+    if(dialog==='menu'&&c==='KeyB'){e.preventDefault();openDesk('wallet');return}
     if(c==='Escape'||c==='KeyP'){
       if(dialog)closePanel()
       else showPanel('menu')
@@ -737,16 +757,7 @@ async function init(){
     obstacles:()=>indoor()?inside.floor(floor).obstacles:[...blocks,...movingDoor,...traffic.cars],
     show:showPanel,close:closePanel,onOut:roadAccident
   })
-  const pedestrians=[];scene.traverse(o=>{if(o.isSkinnedMesh)pedestrians.push(o)});
-  arcade=createArcade(renderer,{campus:{scene,ground:p=>p.x>27&&p.x<51?(p.x>38.15&&p.x<39.85?.03:-.12):0,
-   obstacles:()=>{const list=[...blocks,...movingDoor,...traffic.cars];for(const o of pedestrians){const p=o.getWorldPosition(new T.Vector3());if(o.visible)list.push({x:p.x,z:p.z,w:.88,d:.88})}return list},
-   player:()=>player,canEnter:()=>ready&&!multiplayer?.connected&&!indoor()&&!dialog&&!pranks.game.ending&&!!arcade.nearby(player),
-   parkingHint(v,spot){if(!ready||dialog||multiplayer?.connected||pranks.game.ending)return;if(v.distance<=3.2&&!indoor()){if(!active)play(false,false);arcade.enter(v.type);return}if(!spot){notice('لا يوجد مكان فارغ قرب المركبة حالياً');return}club.stop();pranks.game.clear();floor=null;clearKeys();Object.assign(player,spot);player.yaw=Math.atan2(v.state.x-spot.x,-(v.state.z-spot.z));player.ground=groundAt(player);play(false,false);eye(0,0);objective();notice('وصلت للمركبات · اضغط ركوب أو E');hud()},
-   update(dt,p){elapsed=advanceDrivingCampus(elapsed,dt,p,player,{traffic,door,club,animateSite,pranks,scene})},
-   prepare(c){traffic.prepare(c)}},
-   onEnter(){clearKeys();club.stop();pranks.game.clear();pranks.game.equip(null);sound.mute(true);releaseWalkLock();},
-   onExit(dest){ignoreDriveUnlockUntil=performance.now()+500;clearKeys();if(dialog){$(dialog).hidden=true;dialog=null};if(dest){floor=null;Object.assign(player,dest);player.ground=groundAt(player);active=true;objective()}if(active){$('launch').hidden=true;document.body.classList.add('playing');wakeAudio()}eye(0,0);renderOnce=true}});
-  $('colorPrank').onclick=()=>{if(!ready||arcade.active||multiplayer?.connected)return;if(!active)play(false,false);pranks.game.equip(pranks.game.held==='blaster'?null:'blaster');notice(pranks.game.held?'مسدس ألوان للمقالب · الأهداف بطّات فقط':'تم إخفاء الألوان')};
+  $('colorPrank').onclick=()=>{if(!ready||arcade?.active||multiplayer?.connected)return;if(!active)play(false,false);pranks.game.equip(pranks.game.held==='blaster'?null:'blaster');notice(pranks.game.held?'مسدس ألوان للمقالب · الأهداف بطّات فقط':'تم إخفاء الألوان')};
   const markerWorld=()=>indoor()?inside.scene:scene;
   const renderInspection=c=>{const world=markerWorld();if(!indoor())traffic.prepare(c);renderer.render(world,c)};
   markerFlight=createInspectionFlight({root:$('droneFlight'),source:()=>camera,world:markerWorld,outdoors:()=>!indoor(),render:renderInspection,show:showPanel,back(){locationMarker.returnFlight();renderInspection(camera)},onShot(result){locationMarker.acceptFlight(result);renderInspection(camera)},
@@ -770,11 +781,11 @@ async function init(){
   phone=createPhone({
    onOpen(){showPanel('phone');renderOnce=true},
    onClose(){if(dialog==='phone'){dialog=null;clearKeys();wakeAudio();renderOnce=true}},
-   onMap(){showPanel('mapScreen')},onCar(){$('arcadeOpen').click()},
+   onMap(){showPanel('mapScreen')},
    look(dx,dy){look(dx,dy,true);eye(0,0)},
    capture(){const world=indoor()?inside.scene:scene;if(camera.parent!==world)world.add(camera);if(!indoor())traffic.prepare(camera);renderer.render(world,camera);const c=document.createElement('canvas'),w=game.width,h=game.height;const scale=Math.min(1,1200/Math.max(w,h));c.width=Math.max(1,Math.round(w*scale));c.height=Math.max(1,Math.round(h*scale));c.getContext('2d').drawImage(game,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.87)}
   });
-  $('phoneOpen').onclick=()=>{if(ready&&!arcade.active&&!dialog&&!pranks.game.ending)phone.open()};
+  $('phoneOpen').onclick=()=>{if(ready&&!arcade?.active&&!dialog&&!pranks.game.ending)phone.open()};
   multiplayer=createMultiplayer({
     show:showPanel,close:closePanel,notice,onPiano:(enabled,state,serverNow)=>club.setShared(enabled,state,serverNow),onSeat:setPianoSeat,onPianoNote:(note,on,velocity)=>club.hearNote(note,on,velocity),
     getState(){if(!ready||!active||arcade?.active)return null;return {x:player.x,y:player.ground+player.jump,z:player.z,yaw:player.yaw,zone:floor??-1}},
