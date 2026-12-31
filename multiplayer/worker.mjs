@@ -12,7 +12,8 @@ const MAX_PLAYERS=20,MAX_VOICE=20
 const MAX_LEN=16384
 const allowedOrigin=(origin,env)=>origin==='https://hmhmsab89-lgtm.github.io'||(env.DEV_ORIGIN&&origin===env.DEV_ORIGIN)
 const text=(v,n)=>typeof v==='string'?v.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g,'').trim().slice(0,n):''
-const publicPeer=p=>({id:p.id,name:p.name,voice:p.voice,pos:p.pos})
+const avatarChoice=v=>v==='female'?'female':v==='male'?'male':'auto'
+const publicPeer=p=>({id:p.id,name:p.name,voice:p.voice,pos:p.pos,avatar:avatarChoice(p.avatar)})
 const finite=n=>typeof n==='number'&&Number.isFinite(n)
 export function validPosition(p){
  if(!p||!['x','y','z','yaw'].every(k=>finite(p[k])))return null
@@ -99,7 +100,7 @@ export class CampusRoom {
    if(m.type!=='join'||now-p.at>30000){ws.close(1008,'Join required');return}
    const name=text(m.name,24);if(!name){this.send(ws,{type:'error',message:'اختر اسماً صالحاً'});return}
    const occupied=new Set(this.peers(ws).map(v=>v.slot));p.slot=Array.from({length:MAX_PLAYERS},(_,i)=>i).find(i=>!occupied.has(i))??0
-   p.name=name;ws.serializeAttachment(p)
+   p.name=name;p.avatar=avatarChoice(m.avatar);ws.serializeAttachment(p)
    this.send(ws,{type:'welcome',id:p.id,slot:p.slot,peers:this.peers(ws).map(publicPeer)})
    this.broadcast({type:'peer',peer:publicPeer(p)},ws);return
   }
