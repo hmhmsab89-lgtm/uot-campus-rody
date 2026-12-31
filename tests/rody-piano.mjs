@@ -20,3 +20,6 @@ console.log('Track manifest, duration formatting and grassy piano location passe
 const {visibleSlots,namedPianoSlots}=await import('../src/pianoPlaylist.js');assert.equal(visibleSlots([],[]).length,3);assert(visibleSlots([],[]).every(x=>x.missing));assert.equal(visibleSlots([{id:'private-interstellar'}],[]).length,2);assert.equal(visibleSlots([],[{id:'local-comptine',duration:36}]).find(x=>x.id==='local-comptine').missing,false);console.log('Named local-only track presets verified');
 
 assert.equal((await import('../src/pianoPlaylist.js')).pianoTracks.length,0);console.log('No demo recordings remain in the playlist');
+a.setHolder({id:'test-pianist',avatar:'female',name:'QA'},false);assert.equal(a.mesh.visible,false);a.update(1,true,.5)
+a.setHolder(null);assert.equal(a.mesh.visible,true)
+console.log('PASS: replacement seated player rig and original pianist restored')

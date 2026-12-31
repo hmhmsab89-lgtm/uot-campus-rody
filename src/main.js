@@ -13,7 +13,7 @@ import {buildStreet} from './street.js'
 import {heading,place,map} from './navigation.js'
 import {createCampusGuide} from './route.js'
 import {createAmbience} from './ambience.js'
-import {gate,sideGate,campusBounds,playerRadius,inCafe,onLane} from './layout.js'
+import {gate,sideGate,campusBounds,playerRadius,inCafe,onLane,rody} from './layout.js'
 import {createClub} from './club.js'
 import {createPranks} from './pranks.js'
 import {studentNear} from './secrets.js'
@@ -60,6 +60,7 @@ const tasks=[
   {x:25.44,z:gate.z,y:1.67,title:'اعبر البوابة الرئيسية يم الملعب'}
 ]
 let task=0,active=false,dialog=null,ready=false,elapsed=0,noticeTimer
+let seatedReturn=null,pianoSeated=false
 let renderer,scene,camera,building,traffic,animateSite,sun,guide,arcade,phone,locationMarker,markerFlight,multiplayer
 let doorOpen=0,doorWasOpen=false,muted=false,quality='auto'
 let pixelScale=1,verticalFov=65,horizontalGain=1.25,verticalGain=.95,headBob=true
@@ -74,7 +75,7 @@ const advance=(a,b,s)=>a+clamp(b-a,-s,s)
 let club,pranks,floor=null,inside,materials,view,goal,heldPosition,touring=false,registration
 function indoor(){return floor!==null}
 function spawn(which){
-  club?.stop();pranks?.game.clear()
+  releasePianoSeat();club?.stop();pranks?.game.clear()
   floor=null
   const [x,z,yaw,pitch]=spawnPoints[which]
   const portrait=window.innerWidth/window.innerHeight<.65
@@ -84,7 +85,7 @@ function spawn(which){
   if(ready)objective()
 }
 function warp(f){
-  club.stop();pranks?.game.clear()
+  releasePianoSeat();club.stop();pranks?.game.clear()
   setupInside()
   floor=f
   Object.assign(player,{x:0,z:-1.53,yaw:0,pitch:0,jump:0,dy:0,sway:0,ground:f*rise})
@@ -283,7 +284,7 @@ function eye(dt,move){
   p.walk+=move*3.78
   p.sway=approach(p.sway,headBob&&move>.002&&p.jump===0?1:0,13,dt)
   const offset=Math.cos(p.walk)*.011*p.sway
-  camera.position.set(x+Math.cos(p.yaw)*offset,1.635+p.ground+p.jump+.016*p.sway*Math.sin(p.walk*2),z+Math.sin(p.yaw)*offset)
+  camera.position.set(x+Math.cos(p.yaw)*offset,(pianoSeated?1.14:1.635)+p.ground+p.jump+.016*p.sway*Math.sin(p.walk*2),z+Math.sin(p.yaw)*offset)
   camera.rotation.set(p.pitch,-p.yaw,0,'YXZ')
   camera.updateMatrixWorld()
 }
@@ -311,6 +312,7 @@ function respawn(){
 let nearRoad=false
 function walk(dt){
   const k=s=>Number(key.has(s)), p=player
+  if(pianoSeated){p.jump=p.dy=0;eye(dt,0);return}
   if(!active||pranks?.game.ending){eye(dt,0);return}
   const x=k('KeyD')-k('KeyA')+stickX
   const z=Math.max(k('KeyW'),k('ArrowUp'))-Math.max(k('KeyS'),k('ArrowDown'))-stickZ
@@ -360,7 +362,7 @@ function hud(){
       lastYaw=p.yaw
     }
     lastMap=elapsed
-    const nameplate=$('rodyLabel'),marker=active&&!indoor()?club.aimRody(camera):null;nameplate.hidden=!marker;if(marker){nameplate.style.left=`${marker.x*100}%`;nameplate.style.top=`${marker.y*100}%`}
+    const nameplate=$('rodyLabel'),marker=active&&!indoor()?club.aimRody(camera):null;nameplate.hidden=!marker;if(marker){nameplate.textContent=club.pianistName;nameplate.style.left=`${marker.x*100}%`;nameplate.style.top=`${marker.y*100}%`}
     const action=interaction()
     const button=$('use')
     if(button.hidden===!!action)button.hidden=!action
@@ -419,6 +421,16 @@ async function lockMouse(){
   finally{if(epoch===lockEpoch){lockPending=false;if(document.pointerLockElement!==game)fallbackTip=true}}
   if(epoch!==lockEpoch||touchMode||dialog){if(!arcade?.active&&document.pointerLockElement===game)releaseWalkLock()}
 }
+function setPianoSeat(holder,self){
+  club.setSeat(holder,self)
+  if(self&&!pianoSeated){
+    seatedReturn={x:player.x,z:player.z,yaw:player.yaw,pitch:player.pitch,ground:player.ground};pianoSeated=true
+    player.x=rody.x;player.z=rody.z;player.yaw=Math.PI-rody.yaw;player.pitch=-.25;player.jump=player.dy=0;clearKeys();eye(0,0);notice('رودي سلّمك البيانو · اختار مقطوعة')
+  }else if(!self&&pianoSeated){
+    pianoSeated=false;if(seatedReturn)Object.assign(player,seatedReturn);seatedReturn=null;clearKeys();eye(0,0)
+  }
+}
+function releasePianoSeat(){if(pianoSeated){multiplayer?.requestSeat(false);setPianoSeat(null,false)}}
 function play(lock=!touchMode,joinPublic=true){
   const first=!active;closePanel(false);active=true;$('launch').hidden=true
   document.body.classList.add('playing')
@@ -594,6 +606,7 @@ function inputs(){
   game.addEventListener('lostpointercapture',e=>lookDrag.end(e.pointerId))
   window.addEventListener('keydown',e=>{
     if(arcade?.active||e.altKey||e.ctrlKey||e.metaKey||!ready)return
+    if(!active&&e.target?.closest?.('#launch select,#launch button'))return
     const c=e.code
     if(dialog==='droneFlight'){if(c==='Escape'){e.preventDefault();markerFlight?.close()}return}
     if(dialog==='onlinePanel'){if(c==='Escape'){e.preventDefault();closePanel(false)}return}
@@ -703,7 +716,7 @@ async function init(){
   const textures=new Promise(resolve=>{T.DefaultLoadingManager.onLoad=resolve})
   const m=makeMaterials();materials=m
   building=college(scene,solid,m)
-  club=createClub({scene,blocks,solid,sound,player,notice,show:showPanel,close:()=>closePanel(),refresh:objective})
+  club=createClub({scene,blocks,solid,sound,player,notice,show:showPanel,close:()=>closePanel(),refresh:objective,multiplayer:()=>multiplayer})
   animateSite=site(scene,solid,m)
   bakeCourtyard(scene,blocks)
   traffic=buildStreet(scene,solid)
@@ -759,7 +772,7 @@ async function init(){
   });
   $('phoneOpen').onclick=()=>{if(ready&&!arcade.active&&!dialog&&!pranks.game.ending)phone.open()};
   multiplayer=createMultiplayer({
-    show:showPanel,close:closePanel,notice,onPiano:(enabled,state,serverNow)=>club.setShared(enabled,state,serverNow),
+    show:showPanel,close:closePanel,notice,onPiano:(enabled,state,serverNow)=>club.setShared(enabled,state,serverNow),onSeat:setPianoSeat,
     getState(){if(!ready||!active||arcade?.active)return null;return {x:player.x,y:player.ground+player.jump,z:player.z,yaw:player.yaw,zone:floor??-1}},
     onJoin(slot){pranks.game.clear();pranks.game.equip(null);warp(0);const angle=slot*2.399963;const distance=slot?Math.min(.72,.16*Math.sqrt(slot)):0;player.x+=Math.cos(angle)*distance;player.z+=Math.sin(angle)*distance;eye(0,0);if(!active)play(false,false);notice('أنت متصل بالحرم الافتراضي · افتح أونلاين للشات')}
   })

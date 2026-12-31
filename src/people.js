@@ -673,9 +673,12 @@ function buildStudent(style, material) {
 
 // Reuse generic university student rigs for online avatars; no named NPC likenesses.
 export function onlineAvatarYaw(yaw){return Math.PI-yaw}
-export function createOnlineStudent(styleIndex,avatar='auto'){
+function onlineStyle(styleIndex,avatar='auto'){
  const styles=avatar==='male'?[0,1,2,5,11,12,14]:avatar==='female'?[3,4,9,10,13]:[0,1,2,3,4,5,9,10,11,12,13,14]
- const style=styles[Math.abs(styleIndex)%styles.length],person=buildStudent(style,characterMaterial())
+ return styles[Math.abs(styleIndex)%styles.length]
+}
+export function createOnlineStudent(styleIndex,avatar='auto'){
+ const style=onlineStyle(styleIndex,avatar),person=buildStudent(style,characterMaterial())
  const {mesh,hip,chest,head,limbs}=person
  mesh.castShadow=false
  let phase=0
@@ -696,9 +699,9 @@ export function createOnlineStudent(styleIndex,avatar='auto'){
 }
 
 // Original Rody likeness uses the game's own procedural rig and atlas; no portrait is stored.
-export function createRodyPianist(){
- const person=buildStudent(rody,characterMaterial()),{mesh,hip,chest,head,limbs}=person;
- mesh.name='Rody | رودي';mesh.castShadow=true;hip.position.y=.545;
+export function createRodyPianist(style=rody){
+ const person=buildStudent(style,characterMaterial()),{mesh,hip,chest,head,limbs}=person;
+ mesh.name=style===rody?'Rody | رودي':'Online pianist';mesh.castShadow=true;hip.position.y=.545;
  const worldTarget=new THREE.Vector3(),target=new THREE.Vector3(),dir=new THREE.Vector3(),bend=new THREE.Vector3(),elbow=new THREE.Vector3(),armDir=new THREE.Vector3();
  for(const {s,thigh,calf,foot} of limbs){thigh.rotation.set(-1.47,-s*.08,0);calf.rotation.x=1.57;foot.rotation.x=-thigh.rotation.x-calf.rotation.x;foot.rotation.y=s*.12}
  function update(t,playing,beat=0,pulse=0){
@@ -710,8 +713,9 @@ export function createRodyPianist(){
    upper.quaternion.setFromUnitVectors(arm.position.clone().normalize(),elbow.clone().sub(upper.position).normalize());armDir.copy(target).sub(elbow).normalize().applyQuaternion(upper.quaternion.clone().invert());arm.quaternion.setFromUnitVectors(new THREE.Vector3(s*.004,-.286,.008).normalize(),armDir);
   }
  }
- return {mesh,update};
+ return {mesh,update,dispose(){mesh.skeleton.dispose();mesh.removeFromParent()}};
 }
+export function createOnlinePianist(id,avatar){let hash=0;for(const c of id)hash=(hash*31+c.charCodeAt(0))|0;return createRodyPianist(onlineStyle(hash,avatar))}
 
 // Bend the existing character rig into a study pose, then bake it only once
 // per outfit. A seated classmate needs no per-frame bone matrices or skinning.

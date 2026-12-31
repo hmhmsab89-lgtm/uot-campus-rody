@@ -22,7 +22,7 @@ source=source.replace("import './multiplayer.css'","").replace("from 'three'", "
 const {createMultiplayer}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'))
 const piano=[];const client=createMultiplayer({show(){},close(){},notice(){},getState(){return null},onJoin(){},onPiano(...args){piano.push(args)}})
 try{
- document.getElementById('launchAvatar').onchange({target:{value:'female'}});client.autoPublic();await new Promise(r=>setTimeout(r,0))
+ document.getElementById('launchAvatar').onchange({target:{value:'female'}});assert.equal(WS.instances.length,0,'avatar selection must not connect');client.autoPublic();await new Promise(r=>setTimeout(r,0))
  const ws=WS.instances[0];assert.equal(ws.url,'wss://test.example/room/public')
  ws.receive({type:'hello'});assert.equal(ws.sent[0].type,'join');assert.equal(ws.sent[0].avatar,'female');assert.match(ws.sent[0].name,/^زائر \d{4}$/)
  ws.receive({type:'welcome',id:'test-id',slot:0,peers:[]})
@@ -33,3 +33,7 @@ try{
  assert.equal(document.getElementById('onlineEnterPublic').hidden,true)
  console.log('PASS: automatic public entry, anonymous nickname, mic off, private switch')
 }finally{client.destroy()}
+
+const main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8')
+assert.ok(main.split('\n').some(line=>line.includes('club=createClub')&&line.includes('multiplayer:()=>multiplayer')))
+console.log('PASS: live game club receives the multiplayer piano and seat controller')

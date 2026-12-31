@@ -68,3 +68,12 @@ body.arcade-active #onlineOpen,body.arcade-active #onlineVoiceHud{display:none!i
  #onlinePanel .online-row{grid-template-columns:repeat(auto-fit,minmax(min(115px,100%),1fr))}
 }
 #onlinePanel [hidden]{display:none!important}
+
+#pianoSeat{display:block;width:100%;margin:8px 0;padding:11px 13px;background:#24544e;border:1px solid #82e7cc;color:#e5fff9;border-radius:10px;font-weight:700}
+#pianoSeat:disabled{opacity:.6}
+#pianoStand{position:absolute;bottom:calc(var(--pad) + 135px);left:50%;transform:translateX(-50%);z-index:2;min-height:44px;border:1px solid #83e9d1;background:#173c43ef;border-radius:11px;padding:10px 16px;font-weight:700;color:#effff9;white-space:nowrap}
+#pianoSeat[hidden],#pianoStand[hidden]{display:none!important}
+
+/* HUD normally passes events through to the game canvas; the avatar selector must not. */
+#hud .launch-avatar,#hud #launchAvatar{pointer-events:auto;touch-action:manipulation;height:auto}
+#hud #launchAvatar{display:block}

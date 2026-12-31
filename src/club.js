@@ -52,7 +52,7 @@ export function createClub({scene,blocks,solid,sound,player,notice,show,close,re
   solid(yousef.x+.06,yousef.z-.04,.7,.67)
   const desk=createMurtadha(scene,murtadha,solid)
   const crowd=audience(scene)
-  let cats,position=null,arrived=false,clock=-1,performanceRequest=0,shared=false,sharedState=null,sharedReady=false,sharedEpoch=0,receivedAt=0,serverAt=0
+  let holder=null,selfSeated=false;let cats,position=null,arrived=false,clock=-1,performanceRequest=0,shared=false,sharedState=null,sharedReady=false,sharedEpoch=0,receivedAt=0,serverAt=0
   const seen=new Set()
   let access=false,radar=false
   const save=()=>{
@@ -74,13 +74,26 @@ export function createClub({scene,blocks,solid,sound,player,notice,show,close,re
     }catch{}
   }
   const playlist=createPianoPlaylist({sound,show,close,notice,onSelected(name){$('performanceName').textContent='رودي · '+name;start()},onStop(){if(shared){multiplayer()?.playPiano(null);return}stop();arrived=true;notice('تم إيقاف العزف')},isShared:()=>shared,onSharedSelect:id=>multiplayer()?.playPiano(id)})
+  function setSeat(person,self){
+    holder=person||null;selfSeated=!!self;pianist.setHolder(holder,selfSeated)
+    const btn=$('pianoSeat');btn.hidden=!shared;btn.disabled=!!holder&&!selfSeated
+    btn.textContent=selfSeated?'↗ قم من المقعد':holder?'المقعد مشغول · '+holder.name:'🎹 استأذن رودي واعزف مكانه'
+    $('pianoStand').hidden=!selfSeated
+    $('pianoStand').textContent='↗ إنهاء العزف والقيام'
+  }
+  $('pianoSeat').onclick=()=>{
+    if(!shared)return
+    if(!selfSeated&&distance(player,rody)>4){notice('اقترب من رودي أولاً');return}
+    if(multiplayer()?.requestSeat(!selfSeated))notice(selfSeated?'جاري إخلاء المقعد':'جاري الاستئذان من رودي…')
+  }
+  $('pianoStand').onclick=()=>{multiplayer()?.requestSeat(false)}
   function stop(){
     performanceRequest++;sound.silence()
     position=null;arrived=false;clock=-1
     $('musicCard').hidden=true
   }
   function setShared(enabled,state,serverNow){
-    shared=enabled;sharedState=state?.track?state:null;sharedReady=false
+    shared=enabled;sharedState=state?.track?state:null;sharedReady=false;setSeat(enabled?holder:null,enabled&&selfSeated)
     const epoch=++sharedEpoch;stop()
     receivedAt=performance.now();serverAt=Number.isFinite(serverNow)?serverNow:Date.now()
     if(!enabled||!sharedState)return
@@ -134,6 +147,7 @@ export function createClub({scene,blocks,solid,sound,player,notice,show,close,re
     const p=player
     if(p.x>murtadha.x+.96&&Math.abs(p.z-murtadha.z)<1.43&&distance(p,murtadha)<3.22&&facing(p,murtadha)>.37)
       return {kind:'deskTech',label:'خدمات مرتضى'}
+    if(selfSeated)return {kind:'pianist',label:'اختيار مقطوعة · أنت العازف'}
     if(distance(p,rody)<3.6&&facing(p,rody)>.62&&(distance(p,yousef)>3.6||facing(p,rody)>facing(p,yousef)+.04))return {kind:"pianist",label:"اختيار مقطوعة · رودي"}
     const cat=cats.nearest(p)
     if(cat&&(p.pitch<-.34||distance(p,yousef)>3.6))return {kind:'cat',cat,label:'دلّل '+cat.name}
@@ -155,7 +169,7 @@ export function createClub({scene,blocks,solid,sound,player,notice,show,close,re
     stop();access=radar=false;seen.clear();terminal.reset()
     try{localStorage.removeItem(record)}catch{}
   }
-  return {load,update,nearby,use,stop,reset,setShared,aimRody:camera=>pianist.aim(camera),
+  return {load,update,nearby,use,stop,reset,setShared,setSeat,get pianistName(){return holder?.name||'Rody | رودي'},aimRody:camera=>pianist.aim(camera),
     get extras(){return access||seen.size>0},
     get radarActive(){return radar},
     get dots(){return radar?cats.cats.filter(c=>!seen.has(c.id)):null},

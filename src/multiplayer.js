@@ -19,10 +19,11 @@ function createAvatar(name,id,avatar){
 }
 function releaseAvatar(a){a.root.removeFromParent();a.texture.dispose();a.label.material.dispose();a.student.dispose()}
 
-export function createMultiplayer({show,close,notice,getState,onJoin,onPiano=()=>{}}){
+export function createMultiplayer({show,close,notice,getState,onJoin,onPiano=()=>{},onSeat=()=>{}}){
  const peers=new Map(),avatars=new Map(),blocked=new Set()
  let ws=null,id=null,room='',nickname='',joined=false,requested=false,attempt=0,retry=null,watchdog=null,endpoint='',lastPos='',unread=0,roomToken='',roomKind='public',mode='public',busy=false,spawned=false,autoStarted=false,joinEpoch=0,avatarChoice='male'
- let voiceConfirmed=false,voicePending=false
+ let voiceConfirmed=false,voicePending=false,seat=null
+ function applySeat(holder){seat=holder||null;onSeat(seat,!!seat&&seat.id===id)}
  const report=m=>{el('onlineStatus').textContent=m}
  const voice=createVoice({send,peers:()=>new Map([...peers].filter(([i])=>!blocked.has(i))),self:()=>id,report})
  function send(payload){if(ws?.readyState!==WebSocket.OPEN)return false;try{ws.send(JSON.stringify(payload));return true}catch{return false}}
@@ -86,9 +87,10 @@ export function createMultiplayer({show,close,notice,getState,onJoin,onPiano=()=
    if(m.type==='welcome'){
     clearTimeout(watchdog);clearPeers();id=m.id;for(const p of m.peers||[])if(p.id!==id)peers.set(p.id,p)
     joined=true;requested=true;attempt=0;lastPos='';el('onlineRoomCode').textContent=room;el('onlineRoomKind').textContent=roomKind==='public'?'الساحة العامة':'الغرفة الخاصة';el('onlineRoomCode').hidden=roomKind==='public';roster();report('متصل الآن · المايك مكتوم افتراضياً')
-    if(!spawned){spawned=true;onJoin(Number.isInteger(m.slot)?m.slot:0)}onPiano(true,m.piano??null,m.serverNow);return
+    if(!spawned){spawned=true;onJoin(Number.isInteger(m.slot)?m.slot:0)}onPiano(true,m.piano??null,m.serverNow);applySeat(m.seat);return
    }
    if(!joined)return
+   if(m.type==='seat'){applySeat(m.holder);return}
    if(m.type==='piano'){onPiano(true,m.state,m.serverNow);return}
    if(m.type==='peer'){peers.set(m.peer.id,m.peer);roster();voice.sync()}
    if(m.type==='move'&&peers.has(m.id)){peers.get(m.id).pos=m.pos}
@@ -111,7 +113,7 @@ export function createMultiplayer({show,close,notice,getState,onJoin,onPiano=()=
   socket.onmessage=e=>{if(ws!==socket)return;try{process(JSON.parse(e.data))}catch{report('وصل تحديث غير صالح')}}
   socket.onclose=()=>{
    if(ws!==socket)return
-   clearTimeout(watchdog);ws=null;joined=false;onPiano(false,null);resetVoice();clearPeers();setStatus('idle')
+   clearTimeout(watchdog);ws=null;joined=false;onPiano(false,null);applySeat(null);resetVoice();clearPeers();setStatus('idle')
    if(requested&&attempt<3){retry=setTimeout(connect,1000*2**attempt++);report('انقطع الاتصال. جاري إعادة المحاولة…')}
    else {requested=false;setStatus('idle');report('تعذّر الاتصال. تأكد من الرابط والإنترنت، أو أن الغرفة ليست ممتلئة.')}
   }
@@ -135,6 +137,7 @@ export function createMultiplayer({show,close,notice,getState,onJoin,onPiano=()=
  }
  try{selectAvatar(localStorage.getItem('campusAvatarChoice'))}catch{selectAvatar('male')}
  el('launchAvatar').onchange=e=>selectAvatar(e.target.value)
+ el('launchAvatar').onpointerdown=e=>e.stopPropagation()
  el('onlineAvatar').onchange=e=>selectAvatar(e.target.value)
  function applyNickname(){
   nickname=clean(el('onlineName').value,24)||'زائر '+String(crypto.getRandomValues(new Uint16Array(1))[0]%10000).padStart(4,'0')
@@ -170,7 +173,7 @@ export function createMultiplayer({show,close,notice,getState,onJoin,onPiano=()=
    finally{busy=false;el('onlineConnect').disabled=false;el('onlineCreate').disabled=false}
  }
  function leave(){
-  joinEpoch++;requested=false;joined=false;spawned=false;onPiano(false,null);clearTimeout(retry);clearTimeout(watchdog);voice.stop();voiceConfirmed=false;voicePending=false
+  joinEpoch++;requested=false;joined=false;spawned=false;onPiano(false,null);applySeat(null);clearTimeout(retry);clearTimeout(watchdog);voice.stop();voiceConfirmed=false;voicePending=false
   if(ws){const old=ws;ws=null;old.close(1000,'Leave')}
   clearPeers();lastPos='';unread=0;setStatus('idle');report('خرجت من الغرفة. تم إيقاف المايك.')
  }
@@ -204,7 +207,7 @@ export function createMultiplayer({show,close,notice,getState,onJoin,onPiano=()=
  },200)
  function frame(dt,world,zone){
   for(const [peerId,p] of peers){
-   if(!p.pos||p.pos.zone!==zone){const a=avatars.get(peerId);if(a)a.root.visible=false;continue}
+   if(seat?.id===peerId||!p.pos||p.pos.zone!==zone){const a=avatars.get(peerId);if(a)a.root.visible=false;continue}
    let a=avatars.get(peerId)
    if(!a){a=createAvatar(p.name,p.id,p.avatar);a.root.position.set(p.pos.x,p.pos.y,p.pos.z);avatars.set(peerId,a)}
    if(a.root.parent!==world)world.add(a.root)
@@ -217,5 +220,5 @@ export function createMultiplayer({show,close,notice,getState,onJoin,onPiano=()=
   }
  }
  setStatus('idle')
- return {open,leave,frame,autoPublic,playPiano(track){return joined&&send({type:'piano',track})},resetAuto(){autoStarted=false},get connected(){return joined},destroy(){clearInterval(timer);leave()}}
+ return {open,leave,frame,autoPublic,requestSeat(occupy){return joined&&send({type:'seat',occupy})},get pianist(){return seat},get selfSeated(){return !!seat&&seat.id===id},playPiano(track){return joined&&send({type:'piano',track})},resetAuto(){autoStarted=false},get connected(){return joined},destroy(){clearInterval(timer);leave()}}
 }
