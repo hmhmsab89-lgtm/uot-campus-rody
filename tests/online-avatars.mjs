@@ -25,3 +25,15 @@ for(let n=0;n<12;n++){
  male.dispose();female.dispose()
 }
 console.log('PASS: avatar forward matches camera yaw in six directions and selected appearance')
+const actor=createOnlineStudent(2,'male'),bones=actor.mesh.skeleton.bones
+actor.update(.016,0);const neutral=bones[11].rotation.z
+actor.update(.016,0,{kind:'wave',progress:.5});assert.ok(bones[11].rotation.z>neutral+1)
+actor.update(.016,0,{kind:'clap',progress:3/7});assert.ok(bones[6].quaternion.toArray().every(Number.isFinite)&&bones[11].quaternion.toArray().every(Number.isFinite))
+actor.mesh.updateMatrixWorld(true)
+const wrist=(i)=>new T.Vector3(0,-.286,0).applyMatrix4(bones[i].matrixWorld)
+const closed=wrist(7).distanceTo(wrist(12));console.log('clap hand distance',closed.toFixed(3))
+actor.update(.016,0,{kind:'clap',progress:.5});actor.mesh.updateMatrixWorld(true)
+const open=wrist(7).distanceTo(wrist(12))
+console.log('open hand distance',open.toFixed(3));assert.ok(closed<open)
+actor.update(.016,0);assert.ok(Math.abs(bones[11].rotation.z-neutral)<.01);actor.dispose()
+console.log('PASS: full avatar bones wave/clap and return to ordinary pose')

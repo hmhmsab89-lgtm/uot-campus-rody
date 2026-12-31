@@ -118,3 +118,8 @@ body.arcade-active #onlineOpen,body.arcade-active #onlineVoiceHud{display:none!i
 .live-piano-zoom label{display:flex;justify-content:space-between;align-items:center;gap:3px;font-size:11px;height:auto;min-height:16px;line-height:1.3;white-space:nowrap}
 .live-piano-zoom input{display:block;width:100%;min-width:0;height:22px;accent-color:#7fe9cf;touch-action:pan-x}
 @media(max-width:470px){.live-piano-zoom{grid-template-columns:34px minmax(0,1fr) 34px 30px;gap:4px;padding:5px}.live-piano-zoom button{min-height:36px;font-size:18px}.live-piano-panel header h1{font-size:17px}.live-piano-panel p{font-size:12px}.live-piano-octave button{padding:6px;font-size:12px}}
+
+#socialActions{position:absolute;left:50%;bottom:calc(var(--pad) + 112px);transform:translateX(-50%);display:flex;gap:7px;z-index:2;pointer-events:none;direction:rtl}
+#socialActions button{position:relative;pointer-events:auto;touch-action:manipulation;min-height:40px;padding:8px 12px;background:#183b42ed;color:#effff9;border:1px solid #95d5ca;border-radius:10px;font-size:13px;font-weight:700;white-space:nowrap;box-shadow:0 3px 10px #07191c75}
+#socialActions[hidden],#socialActions button[hidden]{display:none!important}
+@media(max-width:470px){#socialActions{bottom:calc(var(--pad) + 128px)}#socialActions button{font-size:12px;padding:7px 9px}}

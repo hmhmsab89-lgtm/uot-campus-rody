@@ -6,6 +6,7 @@ import {createMurtadha} from './murtadha.js'
 import {yousef,murtadha,rody} from './layout.js'
 import {createPianoPlaylist} from './pianoPlaylist.js'
 import {createTerminal} from './terminal.js'
+import {nearVirtualMusician} from '../multiplayer/social-rules.mjs'
 
 const $=id=>document.getElementById(id)
 const stamp=n=>Math.floor(Math.max(0,n)/60)+':'+String(Math.floor(Math.max(0,n)%60)).padStart(2,'0')
@@ -178,7 +179,7 @@ export function createClub({scene,blocks,solid,sound,player,notice,show,close,re
     stop();access=radar=false;seen.clear();terminal.reset()
     try{localStorage.removeItem(record)}catch{}
   }
-  return {load,update,nearby,use,stop,reset,setShared,setSeat,hearNote,get pianistName(){return holder?.name||'Rody | رودي'},aimRody:camera=>pianist.aim(camera),
+  return {load,update,nearby,use,stop,reset,setShared,setSeat,hearNote,nearMusician:()=>!selfSeated&&nearVirtualMusician({x:player.x,y:player.ground+player.jump,z:player.z,zone:-1}),get pianistName(){return holder?.name||'Rody | رودي'},aimRody:camera=>pianist.aim(camera),
     get extras(){return access||seen.size>0},
     get radarActive(){return radar},
     get dots(){return radar?cats.cats.filter(c=>!seen.has(c.id)):null},

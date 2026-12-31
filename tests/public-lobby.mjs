@@ -19,6 +19,7 @@ class WS{
 globalThis.WebSocket=WS
 let source=readFileSync(new URL('../src/multiplayer.js',import.meta.url),'utf8')
 source=source.replace("import './multiplayer.css'","").replace("from 'three'", "from '"+import.meta.resolve('three')+"'").replace("from './multiplayerVoice.js'","from '"+new URL('../src/multiplayerVoice.js',import.meta.url).href+"'").replace("from './people.js'","from '"+new URL('../src/people.js',import.meta.url).href+"'")
+source=source.replace("from '../multiplayer/social-rules.mjs'","from '"+new URL('../multiplayer/social-rules.mjs',import.meta.url).href+"'")
 const {createMultiplayer}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'))
 const piano=[];const client=createMultiplayer({show(){},close(){},notice(){},getState(){return null},onJoin(){},onPiano(...args){piano.push(args)}})
 try{
@@ -26,7 +27,7 @@ try{
  const ws=WS.instances[0];assert.equal(ws.url,'wss://test.example/room/public')
  ws.receive({type:'hello'});assert.equal(ws.sent[0].type,'join');assert.equal(ws.sent[0].avatar,'female');assert.match(ws.sent[0].name,/^زائر \d{4}$/)
  ws.receive({type:'welcome',id:'test-id',slot:0,peers:[]})
- assert.equal(client.connected,true);assert.equal(micRequests,0);assert.equal(client.playPiano('private-floating'),true);assert.deepEqual(ws.sent.at(-1),{type:'piano',track:'private-floating'});ws.receive({type:'piano',state:{track:'private-floating'},serverNow:100});assert.deepEqual(piano.at(-1),[true,{track:'private-floating'},100])
+ assert.equal(client.connected,true);assert.equal(micRequests,0);assert.equal(client.sendGesture('wave','musician'),true);assert.deepEqual(ws.sent.at(-1),{type:'gesture',kind:'wave',target:'musician'});assert.equal(client.playPiano('private-floating'),true);assert.deepEqual(ws.sent.at(-1),{type:'piano',track:'private-floating'});ws.receive({type:'piano',state:{track:'private-floating'},serverNow:100});assert.deepEqual(piano.at(-1),[true,{track:'private-floating'},100])
  assert.equal(document.getElementById('onlineCopy').hidden,true)
  document.getElementById('onlineSwitchPrivate').onclick()
  assert.equal(client.connected,false);assert.equal(document.getElementById('onlinePrivateFields').hidden,false)

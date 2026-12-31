@@ -131,6 +131,10 @@ export function createAmbience() {
     source.start(t,rand()*2)
     source.stop(t+length)
   }
+  function clap(){
+    if(!active()||!noise)return
+    for(let i=0;i<5;i++){burst(2400,440,.21,.003,.095,i*.28);burst(5500,1200,.075,.002,.045,i*.28+.012)}
+  }
   function door() {
     if (!active()) return
     burst(380,150,.23,.008,.12)
@@ -214,7 +218,7 @@ export function createAmbience() {
     envelope(o,t,kind==='duck'?.021:.072,.004,.153,0)
     o.start(t);o.stop(t+.16)
   }
-  return {resume,mute,update,door,impact,effect,concert,purr,silence,setPerformance,performanceMotion,livePianoNote,clearLivePiano,
+  return {resume,mute,update,door,clap,impact,effect,concert,purr,silence,setPerformance,performanceMotion,livePianoNote,clearLivePiano,
     get duration(){return piano?.duration??0},
     get hasPerformance(){return !!piano},
     get performing(){return !!track},

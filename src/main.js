@@ -1,6 +1,7 @@
 import './style.css'
 import {createMultiplayer} from './multiplayer.js'
 import {createLivePiano} from './livePiano.js'
+import {createFirstPersonGestures} from './socialGestures.js'
 import {applyShortcutBadges,clickShortcut,walkShortcutButtons,pianoShortcutButtons,onlineShortcutButtons,instrumentShortcutButtons} from './keyboardShortcuts.js'
 import {createRegistration} from './registration.js'
 import {createInterior} from './interior.js'
@@ -60,7 +61,7 @@ const tasks=[
   {x:25.44,z:gate.z,y:1.67,title:'اعبر البوابة الرئيسية يم الملعب'}
 ]
 let task=0,active=false,dialog=null,ready=false,elapsed=0,noticeTimer
-let seatedReturn=null,pianoSeated=false,liveInstrument
+let seatedReturn=null,pianoSeated=false,liveInstrument,firstPersonGestures,lastEmote=-10000
 let renderer,scene,camera,building,traffic,animateSite,sun,guide,arcade,phone,locationMarker,markerFlight,multiplayer
 let doorOpen=0,doorWasOpen=false,muted=false,quality='auto'
 let pixelScale=1,verticalFov=65,horizontalGain=1.25,verticalGain=.95,headBob=true
@@ -343,6 +344,23 @@ function walk(dt){
   checkTask()
 }
 let lastHead=NaN,lastMap=0,lastYaw=NaN,routeX=Infinity,routeZ=Infinity,routeGoal,route=[],metresText=''
+function socialContext(){
+ if(!active||dialog||pianoSeated||pranks?.game.ending)return {artist:false,peer:null}
+ return {artist:!indoor()&&club.nearMusician(),peer:multiplayer?.nearbyPeer()||null}
+}
+function updateSocialActions(){
+ const {artist,peer}=socialContext();$('socialActions').hidden=!artist&&!peer
+ $('socialClap').hidden=!artist;$('socialWave').hidden=!artist&&!peer
+}
+function socialGesture(kind){
+ const {artist,peer}=socialContext(),now=performance.now()
+ if(now-lastEmote<2400)return
+ if(kind==='clap'&&!artist||kind==='wave'&&!artist&&!peer)return
+ const target=kind==='clap'||!peer?'musician':peer.id
+ if(multiplayer?.connected&&!multiplayer.sendGesture(kind,target))return notice('تعذّر إرسال الحركة')
+ lastEmote=now;firstPersonGestures?.play(kind)
+ if(kind==='clap'){sound.clap();notice('صفّقت للعازف')}else notice( target==='musician'?'حيّيت العازف':'حيّيت '+peer.name)
+}
 function hud(){
   const p=player,target=goal
   if(p.yaw!==lastHead){
@@ -362,6 +380,7 @@ function hud(){
     }
     lastMap=elapsed
     const nameplate=$('rodyLabel'),marker=active&&!indoor()?club.aimRody(camera):null;nameplate.hidden=!marker;if(marker){nameplate.textContent=club.pianistName;nameplate.style.left=`${marker.x*100}%`;nameplate.style.top=`${marker.y*100}%`}
+    updateSocialActions()
     const action=interaction()
     const button=$('use')
     if(button.hidden===!!action)button.hidden=!action
@@ -443,7 +462,7 @@ function clearKeys(){
   safeRelease(game,aim);safeRelease($('stick'),stick);$('stick').firstElementChild.style.transform=''
 }
 function showPanel(id){
-  clearKeys();if(dialog)$(dialog).hidden=true
+  clearKeys();firstPersonGestures?.clear();$('socialActions').hidden=true;if(dialog)$(dialog).hidden=true
   dialog=id;$(id).hidden=false;sound.mute(true);sampleStart=frames=0
   releaseWalkLock()
   if(id==='mapScreen'){
@@ -518,6 +537,7 @@ function readOptions(){
 function openLocationMarker(){if(!ready||dialog||arcade?.active||pranks.game.ending)return;if(!active)play(false);locationMarker?.open()}
 function inputs(){
   applyShortcutBadges(document)
+  $('socialWave').onclick=()=>socialGesture('wave');$('socialClap').onclick=()=>socialGesture('clap')
   if(mobile)$('showWallet').textContent='محفظة الطالب'
   $('play').onclick=e=>{notePointer(e);play(!touchMode)}
   $('offlineLaunch').onclick=e=>{notePointer(e);multiplayer?.leave();play(!touchMode,false)}
@@ -713,6 +733,7 @@ function tick(now){
     hud()
   }
   const world=indoor()?inside.scene:scene
+  firstPersonGestures?.frame(now)
   if(camera.parent!==world)world.add(camera)
   if(!dialog)pranks.game.update(dt,elapsed,world)
   multiplayer?.frame(dt,world,floor??-1)
@@ -787,10 +808,11 @@ async function init(){
   });
   $('phoneOpen').onclick=()=>{if(ready&&!arcade?.active&&!dialog&&!pranks.game.ending)phone.open()};
   multiplayer=createMultiplayer({
-    show:showPanel,close:closePanel,notice,onPiano:(enabled,state,serverNow)=>club.setShared(enabled,state,serverNow),onSeat:setPianoSeat,onPianoNote:(note,on,velocity)=>club.hearNote(note,on,velocity),
+    show:showPanel,close:closePanel,notice,onPiano:(enabled,state,serverNow)=>club.setShared(enabled,state,serverNow),onSeat:setPianoSeat,onPianoNote:(note,on,velocity)=>club.hearNote(note,on,velocity),onGesture:(kind,name,toMe)=>{if(kind==='clap')sound.clap();else if(toMe)notice(name+' يحيّيك 👋')},
     getState(){if(!ready||!active||arcade?.active)return null;return {x:player.x,y:player.ground+player.jump,z:player.z,yaw:player.yaw,zone:floor??-1}},
     onJoin(slot){pranks.game.clear();pranks.game.equip(null);warp(0);const angle=slot*2.399963;const distance=slot?Math.min(.72,.16*Math.sqrt(slot)):0;player.x+=Math.cos(angle)*distance;player.z+=Math.sin(angle)*distance;eye(0,0);if(!active)play(false,false);notice('أنت متصل بالحرم الافتراضي · افتح أونلاين للشات')}
   })
+  firstPersonGestures=createFirstPersonGestures(camera)
   liveInstrument=createLivePiano({root:$('livePianoPanel'),isActive:()=>pianoSeated,close:()=>closePanel(),send(note,on,velocity){
     if(!multiplayer?.sendNote(note,on,velocity))return false
     if(on){sound.resume();sound.mute(muted)}

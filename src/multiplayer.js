@@ -2,6 +2,7 @@ import * as T from 'three'
 import './multiplayer.css'
 import {createVoice} from './multiplayerVoice.js'
 import {createOnlineStudent,onlineAvatarYaw} from './people.js'
+import {nearVirtual,validEmote,EMOTE_DURATION} from '../multiplayer/social-rules.mjs'
 
 const el=id=>document.getElementById(id)
 const clean=(s,n)=>String(s??'').replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g,'').trim().slice(0,n)
@@ -19,7 +20,7 @@ function createAvatar(name,id,avatar){
 }
 function releaseAvatar(a){a.root.removeFromParent();a.texture.dispose();a.label.material.dispose();a.student.dispose()}
 
-export function createMultiplayer({show,close,notice,getState,onJoin,onPiano=()=>{},onSeat=()=>{},onPianoNote=()=>{}}){
+export function createMultiplayer({show,close,notice,getState,onJoin,onPiano=()=>{},onSeat=()=>{},onPianoNote=()=>{},onGesture=()=>{}}){
  const peers=new Map(),avatars=new Map(),blocked=new Set()
  let ws=null,id=null,room='',nickname='',joined=false,requested=false,attempt=0,retry=null,watchdog=null,endpoint='',lastPos='',unread=0,roomToken='',roomKind='public',mode='public',busy=false,spawned=false,autoStarted=false,joinEpoch=0,avatarChoice='male'
  let voiceConfirmed=false,voicePending=false,seat=null
@@ -90,6 +91,13 @@ export function createMultiplayer({show,close,notice,getState,onJoin,onPiano=()=
     if(!spawned){spawned=true;onJoin(Number.isInteger(m.slot)?m.slot:0)}onPiano(true,m.piano??null,m.serverNow);applySeat(m.seat);return
    }
    if(!joined)return
+   if(m.type==='gesture'&&validEmote(m.kind)){
+    const p=peers.get(m.id)
+    if(p&&!blocked.has(m.id)){p.gesture={kind:m.kind,start:performance.now()};const state=getState()
+     if(nearVirtual(state,p.pos,8))onGesture(m.kind,p.name,m.target===id)
+    }
+    return
+   }
    if(m.type==='piano-note'){if(seat?.id===m.id)onPianoNote(m.note,m.on,m.velocity);return}
    if(m.type==='seat'){applySeat(m.holder);return}
    if(m.type==='piano'){onPiano(true,m.state,m.serverNow);return}
@@ -217,9 +225,13 @@ export function createMultiplayer({show,close,notice,getState,onJoin,onPiano=()=
    if(dist>5||Math.abs(prev.y-p.pos.y)>3)prev.set(p.pos.x,p.pos.y,p.pos.z)
    else prev.lerp(new T.Vector3(p.pos.x,p.pos.y,p.pos.z),1-Math.exp(-10*dt))
    a.root.rotation.y=onlineAvatarYaw(p.pos.yaw)
-   a.student.update(dt,Math.min(3,dist*10))
+   const g=p.gesture,progress=g?(performance.now()-g.start)/EMOTE_DURATION:1
+   if(progress>=1&&g)delete p.gesture
+   a.student.update(dt,Math.min(3,dist*10),g&&progress<1?{kind:g.kind,progress}:null)
   }
  }
  setStatus('idle')
- return {open,leave,frame,autoPublic,requestSeat(occupy){return joined&&send({type:'seat',occupy})},get pianist(){return seat},get selfSeated(){return !!seat&&seat.id===id},playPiano(track){return joined&&send({type:'piano',track})},sendNote(note,on,velocity){return joined&&!!seat&&seat.id===id&&send({type:'piano-note',note,on,velocity})},resetAuto(){autoStarted=false},get connected(){return joined},destroy(){clearInterval(timer);leave()}}
+ return {open,leave,frame,autoPublic,
+  nearbyPeer(state=getState()){let best=null;for(const p of peers.values())if(!blocked.has(p.id)&&nearVirtual(state,p.pos)){const d=Math.hypot(state.x-p.pos.x,state.z-p.pos.z);if(!best||d<best.distance)best={id:p.id,name:p.name,distance:d}}return best},
+  sendGesture(kind,target){return joined&&validEmote(kind)&&send({type:'gesture',kind,target})},requestSeat(occupy){return joined&&send({type:'seat',occupy})},get pianist(){return seat},get selfSeated(){return !!seat&&seat.id===id},playPiano(track){return joined&&send({type:'piano',track})},sendNote(note,on,velocity){return joined&&!!seat&&seat.id===id&&send({type:'piano-note',note,on,velocity})},resetAuto(){autoStarted=false},get connected(){return joined},destroy(){clearInterval(timer);leave()}}
 }

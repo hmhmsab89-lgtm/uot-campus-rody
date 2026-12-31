@@ -682,7 +682,8 @@ export function createOnlineStudent(styleIndex,avatar='auto'){
  const {mesh,hip,chest,head,limbs}=person
  mesh.castShadow=false
  let phase=0
- function update(dt,speed){
+ const target=new THREE.Vector3(),dir=new THREE.Vector3(),bend=new THREE.Vector3(),elbow=new THREE.Vector3(),armDir=new THREE.Vector3(),qUpper=new THREE.Quaternion(),qArm=new THREE.Quaternion(),baseArm=new THREE.Vector3(),baseForearm=new THREE.Vector3()
+ function update(dt,speed,gesture=null){
   const moving=clamp(speed/1.5,0,1), pace=Math.min(2.3,Math.max(.8,speed))*3.1
   phase+=dt*pace
   const wave=sin(phase)
@@ -692,7 +693,27 @@ export function createOnlineStudent(styleIndex,avatar='auto'){
   for(const {s,thigh,calf,foot,upper,arm} of limbs){
    const swing=s*wave*moving
    thigh.rotation.x=.30*swing;calf.rotation.x=.33*Math.max(0,-swing);foot.rotation.x=-.14*swing
-   upper.rotation.x=-.31*swing;upper.rotation.z=.04*s;arm.rotation.x=-.12-.15*Math.max(0,-swing)
+   upper.rotation.set(-.31*swing,0,.04*s);arm.rotation.set(-.12-.15*Math.max(0,-swing),0,0)
+   if(gesture&&['wave','clap'].includes(gesture.kind)){
+    const t=clamp(gesture.progress,0,1),b=ease(clamp(Math.min(t*6,(1-t)*6)))
+    if(gesture.kind==='wave'&&s===1){
+     upper.rotation.x+=(-.30-upper.rotation.x)*b;upper.rotation.z+=(1.65-upper.rotation.z)*b
+     arm.rotation.x+=(-.50-arm.rotation.x)*b;arm.rotation.z=(.45+.42*sin(t*TAU*4))*b
+    }else if(gesture.kind==='clap'){
+     // Solve each arm toward symmetric hand targets in chest space. Open and
+     // close along X instead of rotating through the other hand.
+     const close=.5+.5*cos(t*TAU*7),gap=.03+(1-close)*.15
+     target.set(s*gap,.20,.40);dir.copy(target).sub(upper.position)
+     const l1=arm.position.length(),l2=.286,d=clamp(dir.length(),.11,l1+l2-.003)
+     dir.normalize();const along=(l1*l1+d*d-l2*l2)/(2*d)
+     bend.set(s*.82,-.55,-.18).addScaledVector(dir,-bend.dot(dir)).normalize()
+     elbow.copy(upper.position).addScaledVector(dir,along).addScaledVector(bend,Math.sqrt(Math.max(0,l1*l1-along*along)))
+     qUpper.setFromUnitVectors(baseArm.copy(arm.position).normalize(),armDir.copy(elbow).sub(upper.position).normalize())
+     armDir.copy(target).sub(elbow).normalize().applyQuaternion(qArm.copy(qUpper).invert())
+     qArm.setFromUnitVectors(baseForearm.set(s*.004,-.286,.008).normalize(),armDir)
+     upper.quaternion.slerp(qUpper,b);arm.quaternion.slerp(qArm,b)
+    }
+   }
   }
  }
  return {mesh,style,update,dispose(){mesh.skeleton.dispose();mesh.removeFromParent()}}
