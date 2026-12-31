@@ -19,3 +19,5 @@ body.football #hud #compass{display:none!important}
 @media(max-height:500px) and (orientation:landscape){#footballScoreboard{top:12px;padding:5px;gap:4px}#footballPhase{font-size:11px}#footballTimer{font-size:16px}#footballControls{bottom:12px;max-width:calc(100% - 270px);gap:4px}#footballControls button{min-height:38px;padding:5px 9px}}
 
 @media(pointer:coarse){#footballControls kbd{display:none}}
+/* Reserve a full row beneath the online button in intermediate tablet widths. */
+@media(min-width:661px) and (max-width:900px) and (min-height:501px){#footballScoreboard{top:calc(var(--pad) + 105px)}}
