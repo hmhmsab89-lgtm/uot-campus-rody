@@ -17,17 +17,17 @@ try{
  // A passer receives state but cannot move the ball. No action button or yaw input.
  send(4,{type:'move',pos:pos(-.7,0)});now+=200;send(4,{type:'move',pos:pos(-.1,0)});assert.equal(state(4).ball.vx,0)
  send(0,{type:'move',pos:pos(-.7,0)});now+=200;send(0,{type:'move',pos:pos(-.10,0)})
- assert(state(1).ball.vx>4);assert.equal(state(0).rev,state(1).rev);assert.equal(state(4).rev,state(1).rev)
+ assert(state(1).ball.vx>4);assert.equal(state(1).event.kind,'touch');assert.deepEqual(state(0).event,state(4).event);assert.equal(state(0).rev,state(1).rev);assert.equal(state(4).rev,state(1).rev)
  now+=1000;send(1,{type:'football-poll'});assert(state(1).ball.x>3)
  // Hibernation rebuilds from serialized state; no score/ball loss.
  const resumed=new CampusRoom({getWebSockets:()=>sockets.filter(s=>!s.closed)}, {});assert(resumed.sportState(now).ball.x>3)
  // Simulated goal line crossing and wall correction, no physical scene coordinates.
  let goal={...freshFootball(now),phase:'playing',endsAt:now+50000,ball:{x:13.8,z:0,vx:9,vz:0}};assert.equal(advanceFootball(goal,now+120).blue,1)
- const bounce={...goal,ball:{x:13.8,z:5,vx:9,vz:0}};assert(advanceFootball(bounce,now+120).ball.vx<0);assert.equal(advanceFootball(bounce,now+120).blue,0)
+ const bounce={...goal,ball:{x:13.8,z:5,vx:9,vz:0}};assert(advanceFootball(bounce,now+120).ball.vx<0);assert.equal(advanceFootball(bounce,now+120).event.kind,'bounce');assert.equal(advanceFootball(bounce,now+120).blue,0)
  // Goal resets both teams to their own slots (not passers), and locks movement.
  const goalState={...goal,rev:state(0).rev+5};room.sportPublish(goalState,now)
  now+=200;send(0,{type:'football-poll'});const reset=state(0)
- assert.equal(reset.blue,1);assert.equal(reset.ball.x,0);assert.equal(reset.kickoffUntil,now+FOOTBALL.kickoffMs)
+ assert.equal(reset.blue,1);assert.equal(reset.event.kind,'goal');assert.deepEqual(reset.event,state(4).event);assert.equal(reset.ball.x,0);assert.equal(reset.kickoffUntil,now+FOOTBALL.kickoffMs)
  assert.deepEqual(sockets[0].att.pos,footballSpawn('blue',msg(0).members,'p0'))
  assert.deepEqual(sockets[1].att.pos,footballSpawn('red',msg(0).members,'p1'))
  assert.notEqual(sockets[2].att.pos.z,sockets[0].att.pos.z)

@@ -2,7 +2,7 @@
 export const FOOTBALL=Object.freeze({zone:11,halfLength:14,halfWidth:7.5,goalHalfWidth:2.15,matchMs:300000,maxTeam:2,contactRadius:.54,ballRadius:.24,kickoffMs:3000})
 const clamp=(n,a,b)=>Math.min(b,Math.max(a,n))
 export const teamChoice=t=>t==='blue'||t==='red'?t:null
-export function freshFootball(now=Date.now()){return {rev:0,phase:'lobby',blue:0,red:0,endsAt:0,at:now,ball:{x:0,z:0,vx:0,vz:0},kickoffUntil:0,kickoffId:0}}
+export function freshFootball(now=Date.now()){return {rev:0,phase:'lobby',blue:0,red:0,endsAt:0,at:now,ball:{x:0,z:0,vx:0,vz:0},kickoffUntil:0,kickoffId:0,event:null}}
 export function footballMembers(peers){return peers.filter(p=>p.footballWatch).map(p=>({id:p.id,name:p.name,team:teamChoice(p.footballTeam)}))}
 // Team-relative positions, shared by client and server.
 export function footballSpawn(team,members,id){
@@ -26,22 +26,22 @@ export function advanceFootball(state,now){
  if(state.phase==='playing'&&now>=state.endsAt)return {...state,rev:state.rev+1,phase:'finished',at:now,ball:{...state.ball,vx:0,vz:0}}
  if(now<=state.at||now<=state.kickoffUntil)return state
  const b={...state.ball};if(Math.hypot(b.vx,b.vz)<.04)return state
- let sec=Math.min(10,(now-Math.max(state.at,state.kickoffUntil))/1000),scored=null
+ let sec=Math.min(10,(now-Math.max(state.at,state.kickoffUntil))/1000),scored=null,event=state.event||null
  while(sec>0){
   const dt=Math.min(.016,sec);sec-=dt
   b.x+=b.vx*dt;b.z+=b.vz*dt
   if(Math.abs(b.x)>=FOOTBALL.halfLength){
    if(Math.abs(b.z)<=FOOTBALL.goalHalfWidth-FOOTBALL.ballRadius){scored=b.x>0?'blue':'red';break}
-   b.x=clamp(b.x,-FOOTBALL.halfLength+.1,FOOTBALL.halfLength-.1);b.vx*=-.56;b.vz*=.92
+   b.x=clamp(b.x,-FOOTBALL.halfLength+.1,FOOTBALL.halfLength-.1);event={id:state.rev+1,kind:'bounce',x:b.x,z:b.z,strength:Math.abs(b.vx),at:now-sec*1000};b.vx*=-.56;b.vz*=.92
   }
-  if(Math.abs(b.z)>=FOOTBALL.halfWidth){b.z=clamp(b.z,-FOOTBALL.halfWidth+.1,FOOTBALL.halfWidth-.1);b.vz*=-.56;b.vx*=.92}
+  if(Math.abs(b.z)>=FOOTBALL.halfWidth){b.z=clamp(b.z,-FOOTBALL.halfWidth+.1,FOOTBALL.halfWidth-.1);event={id:state.rev+1,kind:'bounce',x:b.x,z:b.z,strength:Math.abs(b.vz),at:now-sec*1000};b.vz*=-.56;b.vx*=.92}
   // Rolling resistance plus modest speed-dependent loss. The ball comes to rest.
   const speed=Math.hypot(b.vx,b.vz),next=Math.max(0,speed-(.48+.34*speed)*dt)
   const drag=speed?next/speed:0;b.vx*=drag;b.vz*=drag
  }
- if(scored)return {...state,rev:state.rev+1,[scored]:state[scored]+1,at:now,kickoffId:state.rev+1,kickoffUntil:now+FOOTBALL.kickoffMs,endsAt:state.phase==='playing'?state.endsAt+FOOTBALL.kickoffMs:state.endsAt,ball:{x:0,z:0,vx:0,vz:0}}
+ if(scored)return {...state,rev:state.rev+1,event:{id:state.rev+1,kind:'goal',x:b.x,z:b.z,strength:1,at:now},[scored]:state[scored]+1,at:now,kickoffId:state.rev+1,kickoffUntil:now+FOOTBALL.kickoffMs,endsAt:state.phase==='playing'?state.endsAt+FOOTBALL.kickoffMs:state.endsAt,ball:{x:0,z:0,vx:0,vz:0}}
  if(Math.hypot(b.vx,b.vz)<.08)b.vx=b.vz=0
- return {...state,rev:state.rev+1,at:now,ball:b}
+ return {...state,rev:state.rev+1,at:now,event,ball:b}
 }
 // Contacts derive from consecutive validated virtual sport poses, not aim or buttons.
 export function touchFootball(state,p,previous,now,moveSeconds=.2){
@@ -69,5 +69,5 @@ export function touchFootball(state,p,previous,now,moveSeconds=.2){
  const correction=Math.min(.23,overlap)
  const x=clamp(b.x+nx*correction,-FOOTBALL.halfLength+.015,FOOTBALL.halfLength-.015)
  const z=clamp(b.z+nz*correction,-FOOTBALL.halfWidth+.015,FOOTBALL.halfWidth-.015)
- return {...state,rev:state.rev+1,at:now,ball:{x,z,vx:vx/cap,vz:vz/cap}}
+ return {...state,rev:state.rev+1,at:now,event:{id:state.rev+1,kind:'touch',x:b.x,z:b.z,strength:Math.min(12,impulse),at:now},ball:{x,z,vx:vx/cap,vz:vz/cap}}
 }
