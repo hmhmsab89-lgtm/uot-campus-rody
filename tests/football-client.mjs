@@ -17,7 +17,7 @@ let now=Date.now();arena.receive({state:{...freshFootball(now),phase:'practice'}
 assert.equal(arena.team,'blue');assert.equal(player.x,-5)
 let old=player.x;arena.walk(.1,new Set(['KeyW']),0,0,0,1.2);assert(player.x>old)
 assert.equal(arena.scene,world);assert.equal(camera.position.x,player.x+SPORT_VIEW.x);assert(!log.some(v=>v.type==='football-kick'))
-arena.receive({state:{...freshFootball(now),phase:'playing',blue:1,endsAt:now+300000},members:[{id:'self',team:'blue'},{id:'peer',team:'red'}],serverNow:now});assert(nodes.get('footballScore').textContent.includes('1'));assert.equal(arena.teams.get('peer'),'red')
+arena.receive({state:{...freshFootball(now),phase:'playing',blue:1,kickoffId:7,kickoffUntil:now+3000,endsAt:now+300000},members:[{id:'self',team:'blue'},{id:'peer',team:'red'}],serverNow:now});assert(nodes.get('footballScore').textContent.includes('1'));assert.equal(arena.teams.get('peer'),'red');assert.equal(player.x,-5);assert(nodes.get('footballPhase').textContent.includes('3'));arena.walk(.1,new Set(['KeyW']),0,0,0,1.2);assert.equal(player.x,-5)
 nodes.get('footballExit').onclick();assert(!arena.active);assert.equal(log.at(-1).enabled,false)
 arena.receive({state:{...freshFootball(now),phase:'practice',ball:{x:3,z:0,vx:0,vz:0}},members:[{id:'peer',team:'red'}],serverNow:now});arena.frame(1,1000,true);assert.equal(arena.teams.get('peer'),'red');assert.equal(world.children.some(g=>g.isGroup&&g.position.x===SPORT_VIEW.x&&g.visible),true)
 console.log('PASS: virtual door, shared campus scene, spectator/team controls, walking without kick button, shared score, exit')

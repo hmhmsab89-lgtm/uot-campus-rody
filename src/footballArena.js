@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {FOOTBALL,freshFootball,advanceFootball} from '../multiplayer/football-rules.mjs'
+import {FOOTBALL,freshFootball,advanceFootball,footballSpawn} from '../multiplayer/football-rules.mjs'
 import './footballArena.css'
 // Render sport-only objects on the existing virtual court; the campus collision
 // mesh stays untouched. Network positions remain in a separate sport zone.
@@ -47,14 +47,16 @@ function buildArena(world){
  return {scene:world,field,ball,shadow}
 }
 export function createFootballArena({world,player,camera,send,notice,onExit,selfId}){
- let built=buildArena(world),active=false,team=null,state=freshFootball(),members=[],timeDelta=0,lastPoll=0,hadState=false,displayX=0,displayZ=0,lastScore=''
+ let built=buildArena(world),active=false,team=null,state=freshFootball(),members=[],timeDelta=0,lastPoll=0,hadState=false,displayX=0,displayZ=0,lastScore='',vx=0,vz=0,lastCountdown=-1
  const root=$('footballHud')
  function changeTeam(t){if(active&&!send({type:'football-team',team:t}))notice('تعذّر الاتصال بالملعب')}
  $('footballBlue').onclick=()=>changeTeam('blue');$('footballRed').onclick=()=>changeTeam('red');$('footballSpectate').onclick=()=>changeTeam(null)
  $('footballExit').onclick=onExit
  $('footballRestart').onclick=()=>send({type:'football-restart'})
  function setPlayer(t){
-  player.x=t==='blue'?-5:t==='red'?5:0;const idx=t?members.filter(v=>v.team===t).findIndex(v=>v.id===selfId()):0;player.z=t?(idx===1?1.9:-1.0):8.8;player.yaw=t==='blue'?Math.PI/2:t==='red'?-Math.PI/2:0;player.pitch=t?-.10:0;player.ground=player.jump=player.dy=0
+  const spawn=footballSpawn(t,members,selfId())
+  Object.assign(player,{x:spawn.x,z:spawn.z,yaw:spawn.yaw,pitch:t?-.16:0,ground:0,jump:0,dy:0});vx=vz=0
+
  }
  function enter(){
   active=true;team=null;lastPoll=0;lastScore=''
@@ -67,13 +69,15 @@ export function createFootballArena({world,player,camera,send,notice,onExit,self
  function receive(m){
   if(!m?.state||!Array.isArray(m.members))return
   if(!Number.isFinite(m.state.at)||!m.state.ball)return
-  state=m.state;members=m.members;timeDelta=m.serverNow-Date.now();hadState=true
+  const oldKickoff=state.kickoffId;state=m.state;members=m.members;timeDelta=m.serverNow-Date.now();hadState=true
   const next=members.find(v=>v.id===selfId())?.team||null
   if(active&&next!==team){team=next;setPlayer(team);notice(team==='blue'?'انضمّيت للأزرق':team==='red'?'انضمّيت للأحمر':'أنت متفرّج')}
+  if(active&&team&&state.kickoffId&&state.kickoffId!==oldKickoff){setPlayer(team);displayX=state.ball.x;displayZ=state.ball.z}
   const score=state.blue+':'+state.red
   if(lastScore&&score!==lastScore){if(active&&(state.blue+state.red)>0)notice('هدف! ⚽');displayX=state.ball.x;displayZ=state.ball.z}
   lastScore=score;refresh()
  }
+ function countdown(){return Math.max(0,Math.ceil((state.kickoffUntil-Date.now()-timeDelta)/1000))}
  function refresh(){
   if(!active)return
   const bc=members.filter(v=>v.team==='blue').length,rc=members.filter(v=>v.team==='red').length
@@ -82,7 +86,8 @@ export function createFootballArena({world,player,camera,send,notice,onExit,self
   $('footballBlue').disabled=bc>=2&&team!=='blue';$('footballRed').disabled=rc>=2&&team!=='red'
   for(const [id,t] of [['footballBlue','blue'],['footballRed','red'],['footballSpectate',null]])$(id).classList.toggle('selected',team===t)
   $('footballRestart').hidden=state.phase!=='finished'||!team
-  $('footballPhase').textContent=!hadState?'جارٍ الاتصال بالملعب…':state.phase==='playing'?'المس الكرة برجلك لدفعها':state.phase==='practice'?'تدريب · المس الكرة لدفعها':state.phase==='finished'?'انتهت المباراة':'اختار فريقك'
+  const count=countdown();lastCountdown=count
+  $('footballPhase').textContent=count&&['playing','practice'].includes(state.phase)?'⚽ بداية اللعب بعد '+count:!hadState?'جارٍ الاتصال بالملعب…':state.phase==='playing'?'المس الكرة برجلك لدفعها':state.phase==='practice'?'تدريب · المس الكرة لدفعها':state.phase==='finished'?'انتهت المباراة':'اختار فريقك'
   const sec=state.phase==='playing'?Math.max(0,Math.ceil((state.endsAt-Date.now()-timeDelta)/1000)):state.phase==='finished'?0:300
   $('footballTimer').textContent=String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0')
  }
@@ -90,19 +95,22 @@ export function createFootballArena({world,player,camera,send,notice,onExit,self
   built.field.visible=connected
   if(!connected){hadState=false;state=freshFootball();members=[];displayX=displayZ=0;return}
   if(active&&now-lastPoll>850){lastPoll=now;send({type:'football-poll'});refresh()}
+  if(active&&countdown()!==lastCountdown)refresh()
   const predicted=advanceFootball(state,Math.max(state.at,Date.now()+timeDelta)),target=predicted?.ball||state.ball
   const dx=target.x-displayX,dz=target.z-displayZ
   const dist=Math.hypot(dx,dz),lerp=dist>5?1:1-Math.exp(-12*dt),oldX=displayX,oldZ=displayZ
   displayX+=dx*lerp;displayZ+=dz*lerp
-  built.ball.rotation.x+=(displayZ-oldZ)/.24;built.ball.rotation.z-=(displayX-oldX)/.24
+  const moveX=displayX-oldX,moveZ=displayZ-oldZ,distance=Math.hypot(moveX,moveZ)
+  if(distance>.0001&&distance<2){const axis=new T.Vector3(moveZ,0,-moveX).normalize();built.ball.quaternion.premultiply(new T.Quaternion().setFromAxisAngle(axis,distance/.24))}
   built.ball.position.set(displayX,.26,displayZ);built.shadow.position.set(displayX,.038,displayZ)
  }
  function walk(dt,keys,stickX,stickZ,edgeTurn,lookGain){
   const k=s=>Number(keys.has(s)),x=k('KeyD')-k('KeyA')+stickX,z=Math.max(k('KeyW'),k('ArrowUp'))-Math.max(k('KeyS'),k('ArrowDown'))-stickZ
   player.yaw+=((k('ArrowRight')-k('ArrowLeft'))*2.25+edgeTurn*lookGain)*dt
   player.pitch=clamp(player.pitch+(k('PageUp')-k('PageDown'))*dt,-1.2,1.2)
-  const speed=k('ShiftLeft')||k('ShiftRight')?5.4:3.4,step=dt*speed/Math.max(1,Math.hypot(x,z))
-  player.x+=step*(x*Math.cos(player.yaw)+z*Math.sin(player.yaw));player.z+=step*(x*Math.sin(player.yaw)-z*Math.cos(player.yaw))
+  const locked=team&&countdown()>0,speed=k('ShiftLeft')||k('ShiftRight')?5.4:3.4
+  const norm=Math.max(1,Math.hypot(x,z)),targetX=locked?0:speed*(x*Math.cos(player.yaw)+z*Math.sin(player.yaw))/norm,targetZ=locked?0:speed*(x*Math.sin(player.yaw)-z*Math.cos(player.yaw))/norm
+  if(locked){vx=vz=0}else{const blend=1-Math.exp(-dt*(Math.hypot(x,z)>.03?12:19));vx+=(targetX-vx)*blend;vz+=(targetZ-vz)*blend;player.x+=vx*dt;player.z+=vz*dt}
   if(team){player.x=clamp(player.x,-FOOTBALL.halfLength+.15,FOOTBALL.halfLength-.15);player.z=clamp(player.z,-FOOTBALL.halfWidth+.15,FOOTBALL.halfWidth-.15)}
   else{player.x=clamp(player.x,-15.8,15.8);player.z=clamp(player.z,8.15,10.1)}
   player.ground=0;player.jump=0;player.dy=0;camera.position.set(player.x+SPORT_VIEW.x,1.635,player.z+SPORT_VIEW.z);camera.rotation.set(player.pitch,-player.yaw,0,'YXZ');camera.updateMatrixWorld()
