@@ -27,7 +27,14 @@ export function createVoice({send,peers,self,report}){
    v.audio.srcObject=e.streams[0]||new MediaStream([e.track])
    v.audio.play().catch(()=>report('اضغط زر تفعيل سماع الصوت إذا لم تسمع أحداً'))
   }
-  pc.onconnectionstatechange=()=>{if(pc.connectionState==='failed')report('تعذّر اتصال صوت أحد اللاعبين؛ قد تحتاج شبكته إلى ترحيل TURN.')}
+  pc.onconnectionstatechange=()=>{
+   if(pc.connectionState==='connected'){
+    for(const sender of pc.getSenders())if(sender.track?.kind==='audio'){
+     try{const parameters=sender.getParameters();if(parameters.encodings?.length){for(const encoding of parameters.encodings)encoding.maxBitrate=24000;sender.setParameters(parameters).catch(()=>{})}}catch{}
+    }
+   }
+   if(pc.connectionState==='failed')report('تعذّر اتصال صوت أحد اللاعبين؛ قد تحتاج شبكته إلى ترحيل TURN.')
+  }
   return v
  }
  async function gather(id){
