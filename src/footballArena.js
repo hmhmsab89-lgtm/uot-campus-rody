@@ -47,8 +47,8 @@ function buildArena(world){
  const shadow=mesh(new T.CircleGeometry(.30,22),new T.MeshBasicMaterial({color:0x193e2e,transparent:true,opacity:.35}),0,.038,0);shadow.rotation.x=-Math.PI/2;field.add(shadow)
  return {scene:world,field,ball,shadow}
 }
-export function createFootballArena({world,player,camera,send,notice,onExit,selfId,playSound=()=>{},audible=()=>true}){
- let built=buildArena(world),active=false,team=null,state=freshFootball(),members=[],timeDelta=0,lastPoll=0,hadState=false,displayX=0,displayZ=0,lastScore='',vx=0,vz=0,lastCountdown=-1,lastSoundEvent='',soundKickoff=0,soundCount=-1,stepDistance=0,stepNumber=0
+export function createFootballArena({world,player,camera,send,notice,onExit,selfId,playSound=()=>{},audible=()=>true,footstepMotion=()=>{}}){
+ let built=buildArena(world),active=false,team=null,state=freshFootball(),members=[],timeDelta=0,lastPoll=0,hadState=false,displayX=0,displayZ=0,lastScore='',vx=0,vz=0,lastCountdown=-1,lastSoundEvent='',soundKickoff=0,soundCount=-1
  const root=$('footballHud')
  function emit(kind,x=0,z=0,strength=1,variation=0){
   if(!audible())return
@@ -65,7 +65,7 @@ export function createFootballArena({world,player,camera,send,notice,onExit,self
  $('footballRestart').onclick=()=>send({type:'football-restart'})
  function setPlayer(t){
   const spawn=footballSpawn(t,members,selfId())
-  Object.assign(player,{x:spawn.x,z:spawn.z,yaw:spawn.yaw,pitch:t?-.16:0,ground:0,jump:0,dy:0});vx=vz=0;stepDistance=0
+  Object.assign(player,{x:spawn.x,z:spawn.z,yaw:spawn.yaw,pitch:t?-.16:0,ground:0,jump:0,dy:0});vx=vz=0
 
  }
  function enter(){
@@ -137,8 +137,7 @@ export function createFootballArena({world,player,camera,send,notice,onExit,self
   if(team){player.x=clamp(player.x,-FOOTBALL.halfLength+.15,FOOTBALL.halfLength-.15);player.z=clamp(player.z,-FOOTBALL.halfWidth+.15,FOOTBALL.halfWidth-.15)}
   else{player.x=clamp(player.x,-15.8,15.8);player.z=clamp(player.z,8.15,10.1)}
   player.ground=0;player.jump=0;player.dy=0;camera.position.set(player.x+SPORT_VIEW.x,1.635,player.z+SPORT_VIEW.z);camera.rotation.set(player.pitch,-player.yaw,0,'YXZ');camera.updateMatrixWorld()
-  stepDistance+=Math.hypot(player.x-fromX,player.z-fromZ)
-  if(stepDistance>(speed>4?.91:.68)){stepDistance=0;emit('step',player.x,player.z,1,++stepNumber)}
+  footstepMotion(dt,Math.hypot(player.x-fromX,player.z-fromZ),team?'court':'pavement')
  }
  return {enter,leave,receive,frame,walk,get active(){return active},get scene(){return built?.scene},get team(){return team},get teams(){return new Map(members.map(p=>[p.id,p.team]))}}
 }

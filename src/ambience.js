@@ -1,12 +1,13 @@
 import catFile from './assets/cat.mp3?inline'
 import {createPianoVoice} from './livePiano.js'
 import {createSportSoundPlayer} from './footballAudio.js'
+import {createFootstepCadence,createFootstepPlayer} from './footsteps.js'
 
 // Original procedural piano vignette and game cat effect. Decode once using
 // the same context as the campus soundscape, after the start gesture.
 export function createAmbience() {
   let ctx, master, noise, wind, road, tyres, water
-  let sportAudio,piano,meow,track,volume,pan,cry,performanceRevision=0,trackOrigin=0,liveVoice
+  let sportAudio,footstepPlayer,piano,meow,track,volume,pan,cry,performanceRevision=0,trackOrigin=0,liveVoice
   async function decode(file){
     const data=await (await fetch(file)).arrayBuffer()
     return ctx.decodeAudioData(data)
@@ -56,7 +57,8 @@ export function createAmbience() {
     source.buffer=meow;source.playbackRate.value=.86+(id*17%11)*.029
     source.connect(master);source.start()
   }
-  let muted = false, walked = .38, side = 1, bird = 5, refresh = 0
+  const cadence=createFootstepCadence()
+  let muted = false, bird = 5, refresh = 0
   const rand = Math.random
   const near = n => Math.max(0, Math.min(1, n))
   const active = () => !muted && ctx?.state === 'running'
@@ -83,7 +85,7 @@ export function createAmbience() {
     }
   }
   function mute(value) {
-    if(value)silence()
+    if(value){silence();cadence.reset()}
     muted = value
     if (master) master.gain.setTargetAtTime(value ? 0 : .8,ctx.currentTime,.024)
   }
@@ -155,20 +157,19 @@ export function createAmbience() {
       o.stop(t+.17)
     }
   }
+  function footstepMotion(dt,distance,surface){
+    if(!active()){cadence.reset();return}
+    const step=cadence.advance(dt,distance)
+    if(!step)return
+    if(!footstepPlayer)footstepPlayer=createFootstepPlayer(ctx,master)
+    footstepPlayer(surface,step)
+  }
   function update(dt,{x,z},cars=[],distance=0,indoors=false) {
     if (!active() || dt<=0) return
     const inside = indoors || Math.abs(x)<3 && z<3 && z> -8.32
     const grass = x>3 && x<20 && z>11 && z<25
     const carpet = !indoors && Math.abs(x)<1.2 && z>=3 && z<13
-    const speed = distance/dt
-    walked += distance
-    if (distance>0 && walked>=.65+near((speed-1.6)/4)*.66) {
-      walked = 0
-      side *= -1
-      const strength = (carpet ? .44 : grass ? .68 : 1) * (.9+.2*rand()+near(speed/6)*.4)
-      burst(275+60*rand(),85,.67*strength,.009,.21,0,side*.12)
-      burst(grass ? 3100 : carpet ? 790 : 1650,550,.125*strength,.024,.15,.041,side*.12)
-    }
+    footstepMotion(dt,distance,indoors?'tile':carpet?'carpet':grass?'grass':inside?'tile':'pavement')
     bird -= dt
     if (bird<0) {
       if (!inside && x<24) chirp()
@@ -224,7 +225,7 @@ export function createAmbience() {
     if(!sportAudio)sportAudio=createSportSoundPlayer(ctx,master)
     sportAudio(kind,level,pan,variation)
   }
-  return {resume,mute,update,door,clap,impact,effect,sportEffect,concert,purr,silence,setPerformance,performanceMotion,livePianoNote,clearLivePiano,
+  return {resume,mute,update,door,clap,impact,effect,sportEffect,footstepMotion,concert,purr,silence,setPerformance,performanceMotion,livePianoNote,clearLivePiano,
     get duration(){return piano?.duration??0},
     get hasPerformance(){return !!piano},
     get performing(){return !!track},
