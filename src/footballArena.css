@@ -21,3 +21,8 @@ body.football #hud #compass{display:none!important}
 @media(pointer:coarse){#footballControls kbd{display:none}}
 /* Reserve a full row beneath the online button in intermediate tablet widths. */
 @media(min-width:661px) and (max-width:900px) and (min-height:501px){#footballScoreboard{top:calc(var(--pad) + 105px)}}
+
+/* Show the actual keyboard keys alongside the football controls even when mouse look locks the cursor. */
+#footballControls button[data-shortcut]{display:inline-flex;align-items:center;justify-content:center;gap:6px}
+#footballControls button[data-shortcut]::after{content:attr(data-shortcut);position:static;display:inline-flex;align-items:center;justify-content:center;min-width:20px;min-height:21px;padding:1px 4px;border-radius:5px;border:1px solid #91b4ae;background:#101d26;color:#effffb;font:700 12px/1 system-ui,sans-serif;text-align:center;direction:ltr;pointer-events:none}
+@media(max-width:400px){#footballControls button[data-shortcut]{gap:4px;padding-inline:8px}#footballControls button[data-shortcut]::after{min-width:17px;min-height:18px;font-size:11px}}

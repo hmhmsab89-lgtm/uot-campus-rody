@@ -2,7 +2,7 @@ import './style.css'
 import {createMultiplayer} from './multiplayer.js'
 import {createLivePiano} from './livePiano.js'
 import {createFirstPersonGestures} from './socialGestures.js'
-import {applyShortcutBadges,clickShortcut,walkShortcutButtons,pianoShortcutButtons,onlineShortcutButtons,instrumentShortcutButtons} from './keyboardShortcuts.js'
+import {applyShortcutBadges,clickShortcut,walkShortcutButtons,pianoShortcutButtons,onlineShortcutButtons,instrumentShortcutButtons,footballShortcutButtons} from './keyboardShortcuts.js'
 import {createRegistration} from './registration.js'
 import {createInterior} from './interior.js'
 import {indoorMap} from './indoorMap.js'
@@ -674,7 +674,10 @@ function inputs(){
     const c=e.code,editable=!!e.target?.closest?.('input,textarea,select,[contenteditable=true]')
     if(editable&&c!=='Escape')return
     const trigger=id=>{e.preventDefault();return clickShortcut(document,id)}
-    if(!dialog&&active&&football?.active){if(c==='KeyT'||c==='KeyC'){e.preventDefault();return}if(['KeyN','KeyL','KeyB','KeyM','KeyK','KeyY','KeyX','KeyZ'].includes(c))return}
+    if(!dialog&&active&&football?.active){
+      const footballButton=footballShortcutButtons[c]
+      if(footballButton){e.preventDefault();if(!e.repeat)clickShortcut(document,footballButton);return}
+      if(c==='KeyT'||c==='KeyC'){e.preventDefault();return}if(['KeyN','KeyL','KeyB','KeyM','KeyK','KeyY','KeyX','KeyZ'].includes(c))return}
     if(dialog==='droneFlight'){if(c==='Escape'){e.preventDefault();markerFlight?.close()}return}
     if(dialog==='livePianoPanel'){if(c==='Escape'){e.preventDefault();closePanel(false)}else if(!e.repeat&&instrumentShortcutButtons[c])trigger(instrumentShortcutButtons[c]);return}
     if(dialog==='onlinePanel'){
