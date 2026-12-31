@@ -41,6 +41,7 @@ export default {
 export class CampusRoom {
  constructor(ctx,env){this.ctx=ctx;this.env=env}
  sockets(){return this.ctx.getWebSockets()}
+ seatHolder(except){return this.peers(except).find(p=>p.seated===true)||null}
  pianoState(now){
   const states=[this.piano,...this.sockets().map(ws=>ws.deserializeAttachment()?.piano)].filter(Boolean)
   const latest=states.sort((a,b)=>b.updatedAt-a.updatedAt)[0]
@@ -113,12 +114,19 @@ export class CampusRoom {
    const name=text(m.name,24);if(!name){this.send(ws,{type:'error',message:'اختر اسماً صالحاً'});return}
    const occupied=new Set(this.peers(ws).map(v=>v.slot));p.slot=Array.from({length:MAX_PLAYERS},(_,i)=>i).find(i=>!occupied.has(i))??0
    p.name=name;p.avatar=avatarChoice(m.avatar);p.piano=this.pianoState(now);ws.serializeAttachment(p)
-   this.send(ws,{type:'welcome',id:p.id,slot:p.slot,peers:this.peers(ws).map(publicPeer),piano:p.piano,serverNow:now})
+   this.send(ws,{type:'welcome',id:p.id,slot:p.slot,peers:this.peers(ws).map(publicPeer),piano:p.piano,serverNow:now,seat:(this.seatHolder(ws)?publicPeer(this.seatHolder(ws)):null)})
    this.broadcast({type:'peer',peer:publicPeer(p)},ws);return
   }
   if(now-p.rateAt>=1000){p.rateAt=now;p.rate=0}
   if(m.type==='signal'&&!p.voice)return
   if(m.type!=='signal'&&++p.rate>40){ws.serializeAttachment(p);return}
+  if(m.type==='seat'){
+   if(m.occupy===true&&p.seatAt&&now-p.seatAt<500)return
+   const occupy=m.occupy===true,holder=this.seatHolder(ws)
+   if(occupy&&holder){this.send(ws,{type:'error',message:'مقعد البيانو مشغول حالياً'});return}
+   p.seated=occupy;p.seatAt=now;ws.serializeAttachment(p)
+   this.broadcast({type:'seat',holder:occupy?publicPeer(p):holder?publicPeer(holder):null});return
+  }
   if(m.type==='piano'){
    const current=this.pianoState(now)
    if(current&&now-current.updatedAt<1200){this.send(ws,{type:'error',message:'انتظر قليلاً قبل تبديل المقطوعة'});return}
@@ -156,6 +164,6 @@ export class CampusRoom {
   if(m.type==='ping')this.send(ws,{type:'pong'})
   ws.serializeAttachment(p)
  }
- webSocketClose(ws){const p=ws.deserializeAttachment();if(p?.name)this.broadcast({type:'leave',id:p.id},ws);try{ws.close()}catch{}}
+ webSocketClose(ws){const p=ws.deserializeAttachment();if(p?.name){this.broadcast({type:'leave',id:p.id},ws);if(p.seated)this.broadcast({type:'seat',holder:null},ws)}try{ws.close()}catch{}}
  webSocketError(ws){this.webSocketClose(ws)}
 }
