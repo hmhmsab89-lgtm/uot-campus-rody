@@ -123,3 +123,5 @@ body.arcade-active #onlineOpen,body.arcade-active #onlineVoiceHud{display:none!i
 #socialActions button{position:relative;pointer-events:auto;touch-action:manipulation;min-height:44px;padding:8px 12px;background:#183b42ed;color:#effff9;border:1px solid #95d5ca;border-radius:10px;font-size:13px;font-weight:700;white-space:nowrap;box-shadow:0 3px 10px #07191c75}
 #socialActions[hidden],#socialActions button[hidden]{display:none!important}
 @media(max-width:470px){#socialActions button{font-size:12px;padding:7px 9px}}
+
+#onlineDuckPaint{position:relative;pointer-events:auto;touch-action:manipulation;min-height:44px;max-width:100%;padding:9px 14px;background:#164d51ef;border:1px solid #95d5ca;border-radius:10px;color:#effff9;font-weight:700;text-align:center}

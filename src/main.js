@@ -19,6 +19,7 @@ import {createAmbience} from './ambience.js'
 import {gate,sideGate,campusBounds,playerRadius,inCafe,onLane,rody} from './layout.js'
 import {createClub} from './club.js'
 import {createPranks} from './pranks.js'
+import {createDucks} from './ducks.js'
 import {studentNear} from './secrets.js'
 import {campusPrompt,teaObjective,talk} from './campusLife.js'
 import {bakeCourtyard,skyDome} from './daylight.js'
@@ -73,6 +74,7 @@ const dot=new T.Vector3()
 let fallbackTip=false,renderOnce=true,lockedAt=-1000,ignoreDriveUnlockUntil=0
 const approach=(a,b,s,dt)=>a+(b-a)*(1-Math.exp(-s*dt))
 const advance=(a,b,s)=>a+clamp(b-a,-s,s)
+let onlineDucks,onlineDuckMode=false
 let club,pranks,floor=null,inside,materials,view,goal,heldPosition,touring=false,registration
 function indoor(){return floor!==null}
 function spawn(which){
@@ -348,6 +350,19 @@ function socialContext(){
  if(!active||dialog||pianoSeated||pranks?.game.ending)return {artist:false,peer:null}
  return {artist:!indoor()&&club.nearMusician(),peer:multiplayer?.nearbyPeer()||null}
 }
+function onlineDuckAction(){
+ // Only the local rubber-duck collectibles change color, never other avatars.
+ if(!onlineDuckMode||!multiplayer?.connected||!active||dialog||indoor()||pianoSeated)return
+ if(onlineDucks.count===onlineDucks.total){onlineDucks.reset();notice('جولة جديدة · لوّن البطّات');return}
+ if(!onlineDucks.paintNearby(player)){notice('اقترب من بطّة حتى تلوّنها');return}
+ sound.effect('duck');notice(onlineDucks.count===onlineDucks.total?'لوّنت كل البطّات!':'لوّنت بطّة · '+onlineDucks.count+' / '+onlineDucks.total)
+}
+function updateOnlineDuckActions(){
+ if(!multiplayer?.connected)onlineDuckMode=false
+ const enabled=onlineDuckMode&&active&&!dialog&&!indoor()&&!pianoSeated
+ const b=$('onlineDuckPaint');b.hidden=!enabled||!(onlineDucks?.canPaint(player)||onlineDucks?.count===onlineDucks?.total)
+ if(!b.hidden)b.textContent=onlineDucks.count===onlineDucks.total?'🦆 جولة جديدة':'🎨 لوّن البطّة · '+onlineDucks.count+'/'+onlineDucks.total
+}
 function updateSocialActions(){
  const {artist,peer}=socialContext();$('socialActions').hidden=!artist&&!peer
  $('socialClap').hidden=!artist;$('socialWave').hidden=!artist&&!peer
@@ -380,7 +395,7 @@ function hud(){
     }
     lastMap=elapsed
     const nameplate=$('rodyLabel'),marker=active&&!indoor()?club.aimRody(camera):null;nameplate.hidden=!marker;if(marker){nameplate.textContent=club.pianistName;nameplate.style.left=`${marker.x*100}%`;nameplate.style.top=`${marker.y*100}%`}
-    updateSocialActions()
+    updateSocialActions();updateOnlineDuckActions()
     const action=interaction()
     const button=$('use')
     if(button.hidden===!!action)button.hidden=!action
@@ -462,7 +477,7 @@ function clearKeys(){
   safeRelease(game,aim);safeRelease($('stick'),stick);$('stick').firstElementChild.style.transform=''
 }
 function showPanel(id){
-  clearKeys();firstPersonGestures?.clear();$('socialActions').hidden=true;if(dialog)$(dialog).hidden=true
+  clearKeys();firstPersonGestures?.clear();$('socialActions').hidden=true;$('onlineDuckPaint').hidden=true;if(dialog)$(dialog).hidden=true
   dialog=id;$(id).hidden=false;sound.mute(true);sampleStart=frames=0
   releaseWalkLock()
   if(id==='mapScreen'){
@@ -612,7 +627,7 @@ function inputs(){
       e.preventDefault();notePointer(e);if(!active)play(false);
       if(lookDrag.begin(e.pointerId,e.clientX,e.clientY,{replace:e.isPrimary===true}))safeCapture(game,e.pointerId);return
     }
-    if(e.pointerType==='mouse'&&e.button===0&&document.pointerLockElement===game&&active){pranks.game.fire();return}
+    if(e.pointerType==='mouse'&&e.button===0&&document.pointerLockElement===game&&active){if(!multiplayer?.connected)pranks.game.fire();return}
     if(!active||!document.pointerLockElement)play(!touchMode)
   },{passive:false})
   // Listen at window level too: Android can lose capture when another finger lands
@@ -671,6 +686,7 @@ function inputs(){
       return
     }
     if(dialog==='lesson'||dialog==='confirmReset'||dialog==='terminal'||dialog==='campusTalk')return
+    if(!dialog&&active&&multiplayer?.connected&&c==='KeyT'&&onlineDuckMode){e.preventDefault();onlineDuckAction();return}
     if(!dialog&&active&&!multiplayer?.connected&&c==='KeyT'&&pranks.game.held==='blaster'){pranks.game.fire();return}
     if(!dialog&&active&&!multiplayer?.connected&&/^(KeyQ|KeyT|Digit[0-4])$/.test(c))return pranks.key(c)
     if(c==='KeyE'&&!dialog){e.preventDefault();return use()}
@@ -735,7 +751,8 @@ function tick(now){
   const world=indoor()?inside.scene:scene
   firstPersonGestures?.frame(now)
   if(camera.parent!==world)world.add(camera)
-  if(!dialog)pranks.game.update(dt,elapsed,world)
+  if(multiplayer?.connected&&pranks.game.held)pranks.game.equip(null)
+  if(!dialog){pranks.game.update(dt,elapsed,world);onlineDucks?.update(elapsed,onlineDuckMode&&!!multiplayer?.connected&&!indoor())}
   multiplayer?.frame(dt,world,floor??-1)
   renderer.render(world,camera)
   renderOnce=false
@@ -774,11 +791,24 @@ async function init(){
   })
   pranks=createPranks({
     scene,camera,player,sound,notice,mobile,groundAt,student:registration,
+    canEquip:()=>!multiplayer?.connected,
     canPlay:()=>active&&!dialog&&!multiplayer?.connected&&!pranks.game.ending,
     obstacles:()=>indoor()?inside.floor(floor).obstacles:[...blocks,...movingDoor,...traffic.cars],
     show:showPanel,close:closePanel,onOut:roadAccident
   })
-  $('colorPrank').onclick=()=>{if(!ready||arcade?.active||multiplayer?.connected)return;if(!active)play(false,false);pranks.game.equip(pranks.game.held==='blaster'?null:'blaster');notice(pranks.game.held?'مسدس ألوان للمقالب · الأهداف بطّات فقط':'تم إخفاء الألوان')};
+  onlineDucks=createDucks(scene,{painting:true})
+  $('onlineDuckPaint').onclick=onlineDuckAction
+  $('colorPrank').onclick=()=>{
+    if(!ready||arcade?.active||dialog)return
+    if(multiplayer?.connected){
+      pranks.game.equip(null);onlineDuckMode=!onlineDuckMode
+      if(onlineDuckMode){onlineDucks.reset();notice('🎨 تحدي الألوان · اقترب من بطّة واضغط لوّن البطّة أو T')}
+      else notice('تم إيقاف تحدي الألوان')
+      updateOnlineDuckActions();return
+    }
+    if(!active)play(false,false)
+    pranks.game.equip(pranks.game.held==='blaster'?null:'blaster');notice(pranks.game.held?'مسدس ألوان للمقالب · الأهداف بطّات فقط':'تم إخفاء الألوان')
+  };
   const markerWorld=()=>indoor()?inside.scene:scene;
   const renderInspection=c=>{const world=markerWorld();if(!indoor())traffic.prepare(c);renderer.render(world,c)};
   markerFlight=createInspectionFlight({root:$('droneFlight'),source:()=>camera,world:markerWorld,outdoors:()=>!indoor(),render:renderInspection,show:showPanel,back(){locationMarker.returnFlight();renderInspection(camera)},onShot(result){locationMarker.acceptFlight(result);renderInspection(camera)},
@@ -810,7 +840,7 @@ async function init(){
   multiplayer=createMultiplayer({
     show:showPanel,close:closePanel,notice,onPiano:(enabled,state,serverNow)=>club.setShared(enabled,state,serverNow),onSeat:setPianoSeat,onPianoNote:(note,on,velocity)=>club.hearNote(note,on,velocity),onGesture:(kind,name,toMe)=>{if(kind==='clap')sound.clap();else if(toMe)notice(name+' يحيّيك 👋')},
     getState(){if(!ready||!active||arcade?.active)return null;return {x:player.x,y:player.ground+player.jump,z:player.z,yaw:player.yaw,zone:floor??-1}},
-    onJoin(slot){pranks.game.clear();pranks.game.equip(null);warp(0);const angle=slot*2.399963;const distance=slot?Math.min(.72,.16*Math.sqrt(slot)):0;player.x+=Math.cos(angle)*distance;player.z+=Math.sin(angle)*distance;eye(0,0);if(!active)play(false,false);notice('أنت متصل بالحرم الافتراضي · افتح أونلاين للشات')}
+    onJoin(slot){onlineDuckMode=false;onlineDucks.reset();pranks.game.clear();pranks.game.equip(null);warp(0);const angle=slot*2.399963;const distance=slot?Math.min(.72,.16*Math.sqrt(slot)):0;player.x+=Math.cos(angle)*distance;player.z+=Math.sin(angle)*distance;eye(0,0);if(!active)play(false,false);notice('أنت متصل بالحرم الافتراضي · افتح أونلاين للشات')}
   })
   firstPersonGestures=createFirstPersonGestures(camera)
   liveInstrument=createLivePiano({root:$('livePianoPanel'),isActive:()=>pianoSeated,close:()=>closePanel(),send(note,on,velocity){

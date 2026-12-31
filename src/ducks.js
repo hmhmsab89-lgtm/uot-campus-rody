@@ -49,8 +49,8 @@ function graduate(){
   return mergeGeometries(shapes)
 }
 
-export function createDucks(scene){
-  const birds=perches.map(([x,y,z,yaw])=>({p:new T.Vector3(x,y,z),y,yaw,popped:false}))
+export function createDucks(scene,{painting=false}={}){
+  const birds=perches.map(([x,y,z,yaw])=>({p:new T.Vector3(x,y,z),y,yaw,popped:false,painted:false}))
   const mesh=new T.InstancedMesh(graduate(),new T.MeshLambertMaterial({vertexColors:true}),birds.length)
   mesh.userData.ducks=true
   mesh.name='Graduation day · rubber ducks'
@@ -61,7 +61,7 @@ export function createDucks(scene){
   const pose=new T.Object3D(),delta=new T.Vector3()
   let count=0,clock=0,shown=false,viewer=null
   function refresh(){
-    mesh.visible=shown&&count<birds.length
+    mesh.visible=shown&&(painting||count<birds.length)
     if(!mesh.visible)return
     mesh.count=0
     for(let i=0;i<birds.length;i++){
@@ -73,9 +73,11 @@ export function createDucks(scene){
       pose.position.copy(b.p)
       pose.rotation.set(.04*Math.sin(phase),yaw+.22*Math.sin(phase*.61),.11*Math.cos(phase),'YXZ')
       pose.updateMatrix()
+      if(painting)mesh.setColorAt(mesh.count,new T.Color(b.painted?0x77dfec:0xffffff))
       mesh.setMatrixAt(mesh.count++,pose.matrix)
     }
     mesh.instanceMatrix.needsUpdate=true
+    if(painting&&mesh.instanceColor)mesh.instanceColor.needsUpdate=true
   }
   function update(time,visible){
     if(visible&&!shown)viewer=scene.children.find(child=>child.isPerspectiveCamera)
@@ -88,7 +90,7 @@ export function createDucks(scene){
     return b.p.clone()
   }
   function hit(ray,maxDistance=Infinity,radius=0){
-    if(!mesh.visible)return null
+    if(painting||!mesh.visible)return null
     let closest=null,nearest=maxDistance
     for(const b of birds){
       if(b.popped)continue
@@ -104,16 +106,27 @@ export function createDucks(scene){
   }
   function splash(position,radius){
     const popped=[]
-    if(mesh.visible)for(const b of birds){
+    if(!painting&&mesh.visible)for(const b of birds){
       if(!b.popped&&b.p.distanceToSquared(position)<=radius*radius)popped.push(pop(b))
     }
     if(popped.length)refresh()
     return popped
   }
   function reset(){
-    for(const b of birds)b.popped=false
+    for(const b of birds){b.popped=false;b.painted=false}
     count=0
     refresh()
   }
-  return {update,hit,splash,reset,get count(){return count},get total(){return birds.length}}
+  // Online coloring is a proximity-only collectible interaction. No aim, projectile,
+  // character collision, or damage; the colored ducks stay visible.
+  function canPaint(player){
+    if(!painting||!shown)return false
+    return birds.some(b=>!b.painted&&Math.hypot(b.p.x-player.x,b.p.z-player.z)<=2.8)
+  }
+  function paintNearby(player){
+    if(!canPaint(player))return false
+    const candidates=birds.filter(b=>!b.painted).sort((a,b)=>Math.hypot(a.p.x-player.x,a.p.z-player.z)-Math.hypot(b.p.x-player.x,b.p.z-player.z))
+    candidates[0].painted=true;count++;refresh();return true
+  }
+  return {update,hit,splash,reset,canPaint,paintNearby,get count(){return count},get total(){return birds.length}}
 }

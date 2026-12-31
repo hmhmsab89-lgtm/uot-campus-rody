@@ -1,0 +1,20 @@
+import assert from 'node:assert/strict'
+import * as T from 'three'
+import {createDucks} from '../src/ducks.js'
+const scene=new T.Scene(), ducks=createDucks(scene,{painting:true})
+const mesh=scene.children.find(e=>e.userData.ducks)
+assert(!ducks.canPaint({x:11.67,z:18}))
+ducks.update(0,true)
+assert(mesh.visible)
+assert.equal(ducks.paintNearby({x:0,z:0}),false)
+assert(ducks.canPaint({x:11.67,z:18}))
+assert(ducks.paintNearby({x:11.67,z:18}))
+assert.equal(ducks.count,1)
+assert.equal(mesh.count,5)
+assert.equal(ducks.paintNearby({x:11.67,z:18}),false)
+assert.deepEqual(ducks.splash(new T.Vector3(11.67,2.13,18),100),[])
+assert.equal(ducks.hit(new T.Ray(new T.Vector3(0,0,0),new T.Vector3(0,0,1))),null)
+const c=new T.Color();mesh.getColorAt(0,c);assert.notEqual(c.getHex(),0xffffff)
+ducks.reset();assert.equal(ducks.count,0);mesh.getColorAt(0,c);assert.equal(c.getHex(),0xffffff)
+ducks.update(0,false);assert(!mesh.visible);assert.equal(ducks.paintNearby({x:11.67,z:18}),false)
+console.log('PASS: local-only collectible color, proximity, no aiming/hit/splash, reset and visibility')

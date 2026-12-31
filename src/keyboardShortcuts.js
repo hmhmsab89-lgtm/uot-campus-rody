@@ -2,7 +2,7 @@
 export const hudShortcuts=Object.freeze({
  pause:['Escape','Esc'],wallet:['KeyB','B'],volume:['KeyU','U'],fullscreen:['KeyF','F'],
  phoneOpen:['KeyN','N'],locationMarkerOpen:['KeyL','L'],onlineOpen:['KeyO','O'],
- onlineVoiceHud:['KeyV','V'],socialWave:['KeyZ','Z'],socialClap:['KeyX','X'],colorPrank:['KeyY','Y'],pianoStand:['KeyG','G'],
+ onlineVoiceHud:['KeyV','V'],socialWave:['KeyZ','Z'],socialClap:['KeyX','X'],colorPrank:['KeyY','Y'],onlineDuckPaint:['KeyT','T'],pianoStand:['KeyG','G'],
  play:['Enter','Enter'],run:['ShiftLeft','Shift'],jump:['Space','Space'],
  onlineLaunch:['KeyO','O'],offlineLaunch:['KeyI','I']
 })

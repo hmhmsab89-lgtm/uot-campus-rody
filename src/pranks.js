@@ -13,7 +13,7 @@ const art={
 }
 const icon=item=>'<svg class="kit-icon" viewBox="0 0 84 70" fill="none" aria-hidden="true">'+art[item]+'</svg>'
 
-export function createPranks({student,show,close,notice,mobile,canPlay,...world}){
+export function createPranks({student,show,close,notice,mobile,canPlay,canEquip=()=>true,...world}){
   const game=createPrankGame({...world,notice,changed:refresh})
   function refresh(){
     const item=findItem(game.held)
@@ -27,6 +27,7 @@ export function createPranks({student,show,close,notice,mobile,canPlay,...world}
   }
   function select(item){
     if(item&&!student.owns(item))return
+    if(item&&!canEquip()){close();notice('استخدم تحدي الألوان أثناء اللعب الجماعي');return}
     game.equip(item)
     close()
     if(item)notice((item==='bomb'?'ضع القنبلة ثم فجّرها':'جرّب تصيب البطّات')+(mobile?' · من زر اليمين':' · كلك يسار أو T'))
