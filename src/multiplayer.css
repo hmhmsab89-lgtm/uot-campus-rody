@@ -28,3 +28,8 @@
 #onlineStatus{min-height:22px;color:#ffdc8e!important;margin:8px 0}
 @media(max-width:470px){#onlineOpen{right:calc(var(--pad) + 174px);top:calc(var(--pad) + 44px);min-height:32px;padding:5px 8px;font-size:11px}#onlineChatBadge{right:calc(var(--pad) + 166px);top:calc(var(--pad) + 38px)}#onlineVoiceHud{top:calc(var(--pad) + 81px)}#onlinePanel section{padding:13px;max-height:96dvh}}
 body.arcade-active #onlineOpen,body.arcade-active #onlineVoiceHud{display:none!important}
+
+#onlinePanel button[aria-pressed="true"]{border-color:#76edda;background:#2a5452;color:#c8fff0}
+#onlineRooms{display:grid;gap:6px;max-height:155px;overflow-y:auto;font-size:13px;padding:5px 0;touch-action:pan-y}
+#onlineRooms button{text-align:right;overflow-wrap:anywhere}
+#onlinePanel [hidden]{display:none!important}

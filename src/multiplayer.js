@@ -4,8 +4,7 @@ import {createVoice} from './multiplayerVoice.js'
 
 const el=id=>document.getElementById(id)
 const clean=(s,n)=>String(s??'').replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g,'').trim().slice(0,n)
-const roomCode=()=>Array.from(crypto.getRandomValues(new Uint8Array(10)),n=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n%32]).join('')
-const validRoom=s=>/^[A-Z0-9]{8,12}$/.test(s)
+const validRoom=s=>/^\d{3}$/.test(s)
 const nameColors=[0x24538c,0x42644e,0x8b5044,0x385e62,0x68547f,0xc58e42]
 const sharedGeo={
  body:new T.CapsuleGeometry(.20,.40,3,8),head:new T.SphereGeometry(.135,10,8),limb:new T.CapsuleGeometry(.064,.24,2,6)
@@ -36,7 +35,7 @@ function releaseAvatar(a){a.root.removeFromParent();a.texture.dispose();a.materi
 
 export function createMultiplayer({show,close,notice,getState,onJoin}){
  const peers=new Map(),avatars=new Map(),blocked=new Set()
- let ws=null,id=null,room='',nickname='',joined=false,requested=false,attempt=0,retry=null,watchdog=null,endpoint='',lastPos='',unread=0
+ let ws=null,id=null,room='',nickname='',joined=false,requested=false,attempt=0,retry=null,watchdog=null,endpoint='',lastPos='',unread=0,roomToken='',roomKind='public',mode='public',busy=false
  let voiceConfirmed=false,voicePending=false
  const report=m=>{el('onlineStatus').textContent=m}
  const voice=createVoice({send,peers:()=>new Map([...peers].filter(([i])=>!blocked.has(i))),self:()=>id,report})
@@ -99,7 +98,7 @@ export function createMultiplayer({show,close,notice,getState,onJoin}){
    if(m.type==='hello'){send({type:'join',name:nickname});return}
    if(m.type==='welcome'){
     clearTimeout(watchdog);clearPeers();id=m.id;for(const p of m.peers||[])if(p.id!==id)peers.set(p.id,p)
-    joined=true;requested=true;attempt=0;lastPos='';el('onlineRoomCode').textContent=room;roster();report('متصل الآن · المايك مكتوم افتراضياً')
+    joined=true;requested=true;attempt=0;lastPos='';el('onlineRoomCode').textContent=room;el('onlineRoomKind').textContent=roomKind==='public'?'عامة':'خاصة';roster();report('متصل الآن · المايك مكتوم افتراضياً')
     onJoin(Number.isInteger(m.slot)?m.slot:0);return
    }
    if(!joined)return
@@ -119,7 +118,7 @@ export function createMultiplayer({show,close,notice,getState,onJoin}){
   if(!requested)return
   clearTimeout(retry);clearTimeout(watchdog)
   report(attempt?'جاري إعادة الاتصال…':'جاري دخول الغرفة…')
-  const socket=new WebSocket(endpoint+'/room/'+room);ws=socket
+  const socket=new WebSocket(endpoint+'/room/'+roomToken);ws=socket
   watchdog=setTimeout(()=>{if(ws===socket&&!joined)socket.close()},15000)
   socket.onmessage=e=>{if(ws!==socket)return;try{process(JSON.parse(e.data))}catch{report('وصل تحديث غير صالح')}}
   socket.onclose=()=>{
@@ -129,14 +128,48 @@ export function createMultiplayer({show,close,notice,getState,onJoin}){
    else {requested=false;setStatus('idle');report('تعذّر الاتصال. تأكد من الرابط والإنترنت، أو أن الغرفة ليست ممتلئة.')}
   }
  }
- async function join(){
-   if(requested)return
-   nickname=clean(el('onlineName').value,24);room=el('onlineCode').value.trim().toUpperCase()
-   if(!nickname||!validRoom(room)){report('اكتب اسمك ورمز غرفة من 8 إلى 12 حرفاً أو رقماً');return}
-   el('onlineConnect').disabled=true
-   try{if(!await loadEndpoint()){report('خادم الأونلاين غير مربوط بعد. اللعب الفردي يعمل كالمعتاد.');return}
+ async function api(path,data){
+  if(!await loadEndpoint())throw new Error('خادم الأونلاين غير مربوط بعد')
+  const url=endpoint.replace(/^wss:/,'https:').replace(/^ws:/,'http:')+path
+  const opts=data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{}
+  const res=await fetch(url,{...opts,cache:'no-store'})
+  const v=await res.json();if(!res.ok)throw new Error(v.error||'تعذر الاتصال بالخادم')
+  return v
+ }
+ function setMode(value){
+  mode=value;el('onlineModePublic').setAttribute('aria-pressed',String(mode==='public'));el('onlineModePrivate').setAttribute('aria-pressed',String(mode==='private'))
+  el('onlinePublicList').hidden=mode!=='public';el('onlinePasswordLabel').hidden=mode!=='private'
+  el('onlineCreate').textContent=mode==='public'?'إنشاء غرفة عامة':'إنشاء غرفة خاصة'
+  if(mode==='public')refreshRooms()
+ }
+ async function refreshRooms(){
+  const button=el('onlineRefresh'),list=el('onlineRooms')
+  if(button.disabled)return
+  button.disabled=true
+  try{
+   const v=await api('/rooms');list.replaceChildren()
+   for(const r of v.rooms||[]){
+    const b=document.createElement('button');b.type='button';b.textContent=r.title+' · '+r.code+'  ← دخول';b.onclick=()=>{el('onlineCode').value=r.code;join(false)};list.append(b)
+   }
+   if(!list.children.length)list.textContent='لا توجد غرف عامة حالياً. أنشئ غرفة!'
+  }catch{list.textContent='تعذّر عرض الغرف. اضغط تحديث للمحاولة.'}
+  finally{button.disabled=false}
+ }
+ async function join(create=false){
+   if(requested||busy)return
+   nickname=clean(el('onlineName').value,24)
+   const code=el('onlineCode').value.trim().replace(/[٠-٩]/g,c=>String(c.charCodeAt(0)-1632));const password=mode==='private'?el('onlinePassword').value:''
+   if(!nickname||(!create&&!validRoom(code))){report('اكتب اسمك ورمز غرفة من 3 أرقام، أو أنشئ غرفة جديدة');return}
+   if(create&&password&&password.length<6){report('كلمة المرور لا تقل عن 6 أحرف');return}
+   busy=true;el('onlineConnect').disabled=true;el('onlineCreate').disabled=true
+   report(create?'جاري إنشاء الغرفة…':'جاري التحقق من الرمز…')
+   try{
+    const v=await api(create?'/rooms/create':'/rooms/join',create?{visibility:mode,password}:{code,password})
+    if(!validRoom(v.code)||!/^[a-f0-9]{32}$/.test(v.token))throw new Error('استجابة غرفة غير صالحة')
+    room=v.code;roomToken=v.token;roomKind=v.visibility;el('onlineCode').value=room;el('onlinePassword').value=''
     requested=true;joined=false;attempt=0;el('onlineMessages').replaceChildren();setStatus('idle');connect()
-   }finally{el('onlineConnect').disabled=false}
+   }catch(e){report(e.message||'تعذر الوصول للغرفة')}
+   finally{busy=false;el('onlineConnect').disabled=false;el('onlineCreate').disabled=false}
  }
  function leave(){
   requested=false;joined=false;clearTimeout(retry);clearTimeout(watchdog);voice.stop();voiceConfirmed=false;voicePending=false
@@ -144,7 +177,8 @@ export function createMultiplayer({show,close,notice,getState,onJoin}){
   clearPeers();lastPos='';unread=0;setStatus('idle');report('خرجت من الغرفة. تم إيقاف المايك.')
  }
  function toggleTalk(){if(!voiceConfirmed)return;voice.setTalk(!voice.talking);setStatus('connected')}
- el('onlineCreate').onclick=()=>{el('onlineCode').value=roomCode();report('شارك الرمز مع أصدقائك ثم اضغط دخول الغرفة')}
+ el('onlineCreate').onclick=()=>join(true)
+ el('onlineModePublic').onclick=()=>setMode('public');el('onlineModePrivate').onclick=()=>setMode('private');el('onlineRefresh').onclick=refreshRooms
  el('onlineJoin').onsubmit=e=>{e.preventDefault();join()}
  el('onlineLeave').onclick=leave
  el('onlineCopy').onclick=async()=>{try{await navigator.clipboard.writeText(room);report('تم نسخ رمز الغرفة')}catch{report('انسخ الرمز الظاهر يدوياً')}}
@@ -159,7 +193,7 @@ export function createMultiplayer({show,close,notice,getState,onJoin}){
  }
  document.addEventListener('visibilitychange',()=>{if(document.hidden){voice.mute();setStatus(joined?'connected':'idle')}})
  window.addEventListener('pagehide',leave)
- function open(){unread=0;setStatus(joined?'connected':'idle');show('onlinePanel')}
+ function open(){unread=0;setStatus(joined?'connected':'idle');show('onlinePanel');if(!joined&&mode==='public')refreshRooms()}
  el('onlineOpen').onclick=open;el('onlineLaunch').onclick=open
  // Send at most 5 changed virtual poses/second; idle clients send nothing.
  const timer=setInterval(()=>{
