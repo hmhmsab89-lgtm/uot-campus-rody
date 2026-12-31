@@ -70,3 +70,9 @@ for(let i=1;i<20;i++)for(let j=0;j<4;j++)fullRoom.webSocketMessage(fullSockets[0
 assert.equal(fullSockets.slice(1).reduce((n,s)=>n+s.messages.filter(m=>m.type==='signal').length,0),76)
 assert.equal((await fullRoom.fetch(new Request('https://example.com/room/test'))).status,429)
 console.log('PASS: 20 participants voice-enabled, 76 ICE messages, room capacity 20')
+let target=''
+const publicEnv={ROOMS:{idFromName:n=>{target=n;return n},get:()=>({fetch:()=>new Response('public room routing')})}}
+const publicRes=await worker.fetch(new Request('https://example.com/room/public',{headers:{Origin:origin,Upgrade:'websocket'}}),publicEnv)
+assert.equal(await publicRes.text(),'public room routing')
+assert.equal(target,'public')
+console.log('PASS: shared lobby route without room code; legacy rooms unaffected')

@@ -1,6 +1,6 @@
 // Social game rooms: no GPS, account database, recordings or message storage.
 // Directory stores only room metadata and opaque connection capabilities.
-const ROOM=/^(?:[A-Z0-9]{8,12}|[a-f0-9]{32})$/
+const ROOM=/^(?:public|[A-Z0-9]{8,12}|[a-f0-9]{32})$/
 const CODE=/^\d{3}$/
 const ROOM_TTL=6*60*60*1000
 const CAP=100
