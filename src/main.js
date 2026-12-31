@@ -1,4 +1,5 @@
 import './style.css'
+import {createMultiplayer} from './multiplayer.js'
 import {createRegistration} from './registration.js'
 import {createInterior} from './interior.js'
 import {indoorMap} from './indoorMap.js'
@@ -59,7 +60,7 @@ const tasks=[
   {x:25.44,z:gate.z,y:1.67,title:'اعبر البوابة الرئيسية يم الملعب'}
 ]
 let task=0,active=false,dialog=null,ready=false,elapsed=0,noticeTimer
-let renderer,scene,camera,building,traffic,animateSite,sun,guide,arcade,phone,locationMarker,markerFlight
+let renderer,scene,camera,building,traffic,animateSite,sun,guide,arcade,phone,locationMarker,markerFlight,multiplayer
 let doorOpen=0,doorWasOpen=false,muted=false,quality='auto'
 let pixelScale=1,verticalFov=65,horizontalGain=1.25,verticalGain=.95,headBob=true
 let frames=0,sampleStart=0,slow=0,fast=0,lockPending=false,edgeTurn=0
@@ -528,7 +529,7 @@ function inputs(){
   }
   $('newGame').onclick=restart
   function restart(){
-    clearStudy();club.reset();registration.reset();pranks.reset();touring=false
+    multiplayer?.leave();clearStudy();club.reset();registration.reset();pranks.reset();touring=false
     spawn(0);task=0;objective();clearKeys();closePanel(false)
     doorOpen=0;doorWasOpen=false;active=false
     $('launch').hidden=false;document.body.classList.remove('playing','immersive');sound.mute(true)
@@ -593,6 +594,7 @@ function inputs(){
     if(arcade?.active||e.altKey||e.ctrlKey||e.metaKey||!ready)return
     const c=e.code
     if(dialog==='droneFlight'){if(c==='Escape'){e.preventDefault();markerFlight?.close()}return}
+    if(dialog==='onlinePanel'){if(c==='Escape'){e.preventDefault();closePanel(false)}return}
     if(dialog==='locationMarker'){if(c==='Escape'){e.preventDefault();closePanel()}return}
     if(e.repeat)return
     if(dialog==='roadDeath'){
@@ -610,8 +612,8 @@ function inputs(){
       return
     }
     if(dialog==='lesson'||dialog==='confirmReset'||dialog==='terminal'||dialog==='campusTalk')return
-    if(!dialog&&active&&c==='KeyT'&&pranks.game.held==='blaster'){pranks.game.fire();return}
-    if(!dialog&&active&&/^(KeyQ|KeyT|Digit[0-4])$/.test(c))return pranks.key(c)
+    if(!dialog&&active&&!multiplayer?.connected&&c==='KeyT'&&pranks.game.held==='blaster'){pranks.game.fire();return}
+    if(!dialog&&active&&!multiplayer?.connected&&/^(KeyQ|KeyT|Digit[0-4])$/.test(c))return pranks.key(c)
     if(c==='KeyE'&&!dialog){e.preventDefault();return use()}
     if(c==='KeyN'&&!dialog){e.preventDefault();return phone?.open()}
     if(c==='KeyL'&&!dialog){e.preventDefault();return openLocationMarker()}
@@ -674,6 +676,7 @@ function tick(now){
   const world=indoor()?inside.scene:scene
   if(camera.parent!==world)world.add(camera)
   if(!dialog)pranks.game.update(dt,elapsed,world)
+  multiplayer?.frame(dt,world,floor??-1)
   renderer.render(world,camera)
   renderOnce=false
 }
@@ -711,20 +714,20 @@ async function init(){
   })
   pranks=createPranks({
     scene,camera,player,sound,notice,mobile,groundAt,student:registration,
-    canPlay:()=>active&&!dialog&&!pranks.game.ending,
+    canPlay:()=>active&&!dialog&&!multiplayer?.connected&&!pranks.game.ending,
     obstacles:()=>indoor()?inside.floor(floor).obstacles:[...blocks,...movingDoor,...traffic.cars],
     show:showPanel,close:closePanel,onOut:roadAccident
   })
   const pedestrians=[];scene.traverse(o=>{if(o.isSkinnedMesh)pedestrians.push(o)});
   arcade=createArcade(renderer,{campus:{scene,ground:p=>p.x>27&&p.x<51?(p.x>38.15&&p.x<39.85?.03:-.12):0,
    obstacles:()=>{const list=[...blocks,...movingDoor,...traffic.cars];for(const o of pedestrians){const p=o.getWorldPosition(new T.Vector3());if(o.visible)list.push({x:p.x,z:p.z,w:.88,d:.88})}return list},
-   player:()=>player,canEnter:()=>ready&&!indoor()&&!dialog&&!pranks.game.ending&&!!arcade.nearby(player),
-   parkingHint(v,spot){if(!ready||dialog||pranks.game.ending)return;if(v.distance<=3.2&&!indoor()){if(!active)play(false);arcade.enter(v.type);return}if(!spot){notice('لا يوجد مكان فارغ قرب المركبة حالياً');return}club.stop();pranks.game.clear();floor=null;clearKeys();Object.assign(player,spot);player.yaw=Math.atan2(v.state.x-spot.x,-(v.state.z-spot.z));player.ground=groundAt(player);play(false);eye(0,0);objective();notice('وصلت للمركبات · اضغط ركوب أو E');hud()},
+   player:()=>player,canEnter:()=>ready&&!multiplayer?.connected&&!indoor()&&!dialog&&!pranks.game.ending&&!!arcade.nearby(player),
+   parkingHint(v,spot){if(!ready||dialog||multiplayer?.connected||pranks.game.ending)return;if(v.distance<=3.2&&!indoor()){if(!active)play(false);arcade.enter(v.type);return}if(!spot){notice('لا يوجد مكان فارغ قرب المركبة حالياً');return}club.stop();pranks.game.clear();floor=null;clearKeys();Object.assign(player,spot);player.yaw=Math.atan2(v.state.x-spot.x,-(v.state.z-spot.z));player.ground=groundAt(player);play(false);eye(0,0);objective();notice('وصلت للمركبات · اضغط ركوب أو E');hud()},
    update(dt,p){elapsed=advanceDrivingCampus(elapsed,dt,p,player,{traffic,door,club,animateSite,pranks,scene})},
    prepare(c){traffic.prepare(c)}},
    onEnter(){clearKeys();club.stop();pranks.game.clear();pranks.game.equip(null);sound.mute(true);releaseWalkLock();},
    onExit(dest){ignoreDriveUnlockUntil=performance.now()+500;clearKeys();if(dialog){$(dialog).hidden=true;dialog=null};if(dest){floor=null;Object.assign(player,dest);player.ground=groundAt(player);active=true;objective()}if(active){$('launch').hidden=true;document.body.classList.add('playing');wakeAudio()}eye(0,0);renderOnce=true}});
-  $('colorPrank').onclick=()=>{if(!ready||arcade.active)return;if(!active)play(false);pranks.game.equip(pranks.game.held==='blaster'?null:'blaster');notice(pranks.game.held?'مسدس ألوان للمقالب · الأهداف بطّات فقط':'تم إخفاء الألوان')};
+  $('colorPrank').onclick=()=>{if(!ready||arcade.active||multiplayer?.connected)return;if(!active)play(false);pranks.game.equip(pranks.game.held==='blaster'?null:'blaster');notice(pranks.game.held?'مسدس ألوان للمقالب · الأهداف بطّات فقط':'تم إخفاء الألوان')};
   const markerWorld=()=>indoor()?inside.scene:scene;
   const renderInspection=c=>{const world=markerWorld();if(!indoor())traffic.prepare(c);renderer.render(world,c)};
   markerFlight=createInspectionFlight({root:$('droneFlight'),source:()=>camera,world:markerWorld,outdoors:()=>!indoor(),render:renderInspection,show:showPanel,back(){locationMarker.returnFlight();renderInspection(camera)},onShot(result){locationMarker.acceptFlight(result);renderInspection(camera)},
@@ -753,6 +756,11 @@ async function init(){
    capture(){const world=indoor()?inside.scene:scene;if(camera.parent!==world)world.add(camera);if(!indoor())traffic.prepare(camera);renderer.render(world,camera);const c=document.createElement('canvas'),w=game.width,h=game.height;const scale=Math.min(1,1200/Math.max(w,h));c.width=Math.max(1,Math.round(w*scale));c.height=Math.max(1,Math.round(h*scale));c.getContext('2d').drawImage(game,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.87)}
   });
   $('phoneOpen').onclick=()=>{if(ready&&!arcade.active&&!dialog&&!pranks.game.ending)phone.open()};
+  multiplayer=createMultiplayer({
+    show:showPanel,close:closePanel,notice,
+    getState(){if(!ready||!active||arcade?.active)return null;return {x:player.x,y:player.ground+player.jump,z:player.z,yaw:player.yaw,zone:floor??-1}},
+    onJoin(slot){pranks.game.clear();pranks.game.equip(null);warp(0);const angle=slot*2.399963;const distance=slot?Math.min(.72,.16*Math.sqrt(slot)):0;player.x+=Math.cos(angle)*distance;player.z+=Math.sin(angle)*distance;eye(0,0);play(false);notice('دخلت الحرم الافتراضي مع الأصدقاء · افتح أونلاين للشات')}
+  })
   inputs()
   club.update(0,0,false,muted)
   animateSite(0,0,player)

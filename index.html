@@ -22,6 +22,7 @@
     </div>
     <button id="phoneOpen" title="الموبايل (N)" aria-label="فتح الموبايل"><svg viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M10 5h4M11 19h2"/></svg>موبايل</button>
     <button id="locationMarkerOpen" title="تحديد موقع التعديل (L)" aria-label="تحديد موقع التعديل"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v5m0 10v5M2 12h5m10 0h5"/></svg>تحديد موقع</button>
+    <button id="onlineOpen" aria-label="فتح اللعب الجماعي">أونلاين</button><output id="onlineChatBadge" hidden></output><button id="onlineVoiceHud" hidden aria-label="تشغيل أو كتم المايك">🎙 المايك مكتوم</button>
     <aside id="musicCard" hidden>
       <div class="equalizer" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
       <div><strong id="performanceName">يوسف ورودي · استراحة الحديقة</strong><output dir="ltr" id="songTime"></output></div>
@@ -39,7 +40,7 @@
     <div id="launch">
       <button class="primary" id="play"><svg viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M5 4.6c0-1.5 1.4-2.2 2.6-1.5l12 7.4c1.2.7 1.2 2.3 0 3l-12 7.4c-1.2.7-2.6 0-2.6-1.5Z"/></svg><span id="startText">ابدأ يومك الأول</span></button>
       <div class="keys"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span> للحركة <em></em><svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="7"/><path d="M12 6v4"/></svg> للنظر <em></em><kbd>E</kbd> تفاعل</div>
-      <div class="touchHint">اسحب يمين الشاشة للنظر</div><button id="arcadeLaunch">اذهب للمواقف</button>
+      <div class="touchHint">اسحب يمين الشاشة للنظر</div><button id="arcadeLaunch">اذهب للمواقف</button><button id="onlineLaunch">لعب أونلاين مع الأصدقاء</button>
     </div>
     <div id="touch">
       <div id="stick"><div></div></div>
@@ -72,7 +73,20 @@
  <div class="overlay" id="pianoPanel" hidden><section class="piano-panel"><header><h1>🎹 مقطوعات Rody</h1><button aria-label="إغلاق" data-close>×</button></header><p id="pianoStatus" role="status">اختر مقطوعة ورودي يبدأ يعزفها</p><div id="pianoTracks"></div><button id="pianoStop" class="piano-stop">■ إيقاف العزف</button><label class="piano-add">＋ أضف ملف صوت من جهازك<input id="pianoUpload" type="file" accept="audio/*,.mp3,.wav,.ogg,.m4a,.aac,.flac" multiple></label><small class="piano-note">ملفاتك الصوتية محفوظة على جهازك فقط. أضف المقاطع التي تملك حق استخدامها.</small></section></div>
   <div class="overlay" id="locationMarker" hidden><section dir="rtl"><header><h1>📍 حل مشكلة الأماكن</h1><button aria-label="إغلاق" data-close>×</button></header><p>وجّه المؤشر إلى المكان الناقص قبل فتح هذه النافذة. هذه إحداثيات داخل اللعبة وليست GPS حقيقية.</p><div class="marker-modes"><button id="markerWalkMode" class="selected" aria-pressed="true">تحديد موقع</button><button id="markerDroneMode" aria-pressed="false">درون التصوير</button></div><div id="markerDroneControls" hidden><button id="markerFly" class="primary" style="width:100%;margin:4px 0">✦ تحريك الدرون والتصوير</button><p>كاميرا افتراضية تدور حول النقطة المحددة داخل المجسم. اختر زاوية أو حرّك المؤشرات.</p><div class="marker-presets"><button id="droneTop">من الأعلى</button><button id="droneLeft">من اليسار</button><button id="droneRight">من اليمين</button><button id="droneFront">أمامي</button></div><div class="marker-sliders"><label>الدوران <input id="droneAzimuth" type="range" min="-180" max="180" step="5" value="0" dir="ltr"><output id="droneAzimuthValue">0°</output></label><label>الارتفاع <input id="droneElevation" type="range" min="8" max="88" value="35" dir="ltr"><output id="droneElevationValue">35°</output></label><label>البعد <input id="droneDistance" type="range" min="1.5" max="7" step=".5" value="4" dir="ltr"><output id="droneDistanceValue">4 m</output></label></div></div><img id="markerPreview" alt="لقطة من مكان التعديل" hidden><input id="markerNote" maxlength="300" type="text" placeholder="ملاحظة: مثلاً هنا أضف طاولة"><textarea id="markerOutput" dir="ltr" readonly aria-label="الإحداثيات والاتجاه"></textarea><p id="markerStatus" role="status"></p><div class="marker-actions"><button id="markerCopy">نسخ الإحداثيات</button><button id="markerDownload">تنزيل لقطة</button><button id="markerBack">رجوع للعبة</button></div></section></div>
   <div id="droneFlight" hidden dir="rtl"><div id="droneLook" aria-label="اسحب لتدوير كاميرا الدرون"></div><div class="flight-top"><button id="droneFlightBack">رجوع</button><div><strong>درون التصوير</strong><small id="droneFlightRange">كاميرا المعاينة المحلية</small></div><button id="droneFlightShot">📷 التقط لقطة</button></div><div class="flight-crosshair">＋</div><div class="flight-pad" dir="ltr"><button data-flight-move="forward" aria-label="تقدم">▲</button><div><button data-flight-move="left" aria-label="يسار">◀</button><button data-flight-move="back" aria-label="رجوع">▼</button><button data-flight-move="right" aria-label="يمين">▶</button></div></div><div class="flight-height"><button data-flight-move="up">↑ صعود</button><button data-flight-move="down">↓ نزول</button><button id="droneDownView" aria-label="النظر للأسفل">⌄ نظر للأسفل</button><button id="droneResetView" aria-label="إعادة الكاميرا الأصلية">↺ إعادة</button></div><div class="flight-hint">اضغط باستمرار للتحريك · اسحب للنظر · صوّب والتقط</div></div>
- <div class="overlay" id="menu" hidden>
+ <div class="overlay" id="onlinePanel" hidden><section dir="rtl" aria-label="اللعب الجماعي">
+<header><h1>الحرم مع الأصدقاء</h1><button data-close aria-label="إغلاق">×</button></header>
+<p>غرف خاصة للتجول في القسم الافتراضي. لا يستخدم موقع GPS الحقيقي. استخدم اسماً مستعاراً وشارك الرمز فقط مع أصدقائك.</p>
+<form id="onlineJoin"><label>اسمك باللعبة<input id="onlineName" maxlength="24" required autocomplete="off" placeholder="مثلاً رودي"></label><label>رمز الغرفة<input id="onlineCode" minlength="8" maxlength="12" required pattern="[A-Za-z0-9]{8,12}" dir="ltr" autocomplete="off" placeholder="أنشئ رمزاً أو أدخل رمز صديقك"></label>
+<div class="online-row"><button id="onlineCreate" type="button">إنشاء رمز غرفة</button><button id="onlineConnect" class="primary" type="submit">دخول الغرفة</button></div></form>
+<div id="onlineRoomView" hidden><div class="online-row"><span>الغرفة: <b id="onlineRoomCode" dir="ltr"></b></span><button id="onlineCopy">نسخ الرمز</button><span id="onlineCount"></span></div>
+<ul id="onlineMembers" aria-label="اللاعبون"></ul>
+<h3>شات الغرفة</h3><div id="onlineMessages" role="log" aria-live="polite"></div>
+<form id="onlineChatForm"><input id="onlineMessage" maxlength="240" aria-label="رسالة" autocomplete="off" placeholder="اكتب رسالة…"><button class="primary" type="submit">إرسال</button></form>
+<h3>الصوت</h3><small>اختياري، 6 مشاركين صوتياً. الصوت مباشر بين الأجهزة بدون تسجيل؛ قد يكشف عنوان IP للمشاركين. فعّله فقط مع أشخاص تثق بهم. يبدأ المايك مكتوماً.</small>
+<div class="online-row"><button id="onlineVoice">تفعيل الغرفة الصوتية</button><button id="onlineTalk" hidden>تشغيل المايك</button><button id="onlineUnlockAudio">تشغيل السماع</button></div>
+</div><p id="onlineStatus" role="status"></p><div class="online-row"><button id="onlineLeave" hidden>مغادرة الغرفة</button><button data-close>رجوع للتجول</button></div>
+</section></div>
+  <div class="overlay" id="menu" hidden>
     <section>
       <header><h1>إيقاف مؤقت</h1><button aria-label="إغلاق" data-close>×</button></header>
       <div class="settings">
