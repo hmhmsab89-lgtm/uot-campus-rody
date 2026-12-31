@@ -1,5 +1,5 @@
 import {nearVirtual,nearVirtualMusician,validEmote} from './social-rules.mjs'
-import {FOOTBALL,insideFootball,teamChoice,freshFootball,footballMembers,reconcileFootball,advanceFootball,touchFootball} from './football-rules.mjs'
+import {FOOTBALL,insideFootball,footballSpawn,teamChoice,freshFootball,footballMembers,reconcileFootball,advanceFootball,touchFootball} from './football-rules.mjs'
 // Social game rooms: no GPS, account database, recordings or message storage.
 // Directory stores only room metadata and opaque connection capabilities.
 const ROOM=/^(?:public|[A-Z0-9]{8,12}|[a-f0-9]{32})$/
@@ -62,15 +62,26 @@ export class CampusRoom {
  sportPublish(state,now,except,only=null){
   const members=footballMembers(this.peers(except))
   this.football=state
+  // Reset only the sport participants, never ordinary campus visitors.
+  const resetMoves=[]
   for(const ws of this.sockets()){
    if(ws===except||only&&ws!==only)continue
    const p=ws.deserializeAttachment()
-   if(p?.name){p.football=state;ws.serializeAttachment(p);this.send(ws,{type:'football',state,members,serverNow:now})}
+   if(p?.name){
+    p.football=state
+    if(p.footballWatch&&p.footballTeam&&state.kickoffId&&now<state.kickoffUntil&&p.footballKickoff!==state.kickoffId){
+     p.footballKickoff=state.kickoffId;p.pos=footballSpawn(p.footballTeam,members,p.id);p.moveAt=now
+     resetMoves.push({type:'move',id:p.id,pos:p.pos})
+    }
+    ws.serializeAttachment(p);this.send(ws,{type:'football',state,members,serverNow:now})
+   }
   }
+  for(const m of resetMoves)this.broadcast(m)
+
  }
  sportMessage(ws,p,m,now){
   if(m.type==='football-watch'){
-   p.footballWatch=m.enabled===true;p.footballTeam=null;delete p.football;ws.serializeAttachment(p)
+   p.footballWatch=m.enabled===true;p.footballTeam=null;p.footballKickoff=0;delete p.football;ws.serializeAttachment(p)
    let state=this.sportState(now);state=reconcileFootball(state,footballMembers(this.peers()),now)
    if(!this.peers().some(x=>x.footballWatch))state={...freshFootball(now),rev:state.rev+1}
    this.sportPublish(state,now);return
@@ -82,7 +93,7 @@ export class CampusRoom {
    const team=teamChoice(m.team)
    if(m.team!==null&&!team)return
    if(team&&members.filter(v=>v.id!==p.id&&v.team===team).length>=FOOTBALL.maxTeam){this.send(ws,{type:'error',message:'الفريق ممتلئ'});return}
-   p.footballTeam=team;p.footballTeamAt=now;ws.serializeAttachment(p)
+   p.footballTeam=team;p.footballTeamAt=now;p.footballKickoff=0;ws.serializeAttachment(p)
    state=reconcileFootball(state,footballMembers(this.peers()),now);this.sportPublish(state,now);return
   }
   if(m.type==='football-restart'){
@@ -201,11 +212,21 @@ export class CampusRoom {
   if(m.type==='move'){
    if(p.moveAt&&now-p.moveAt<150){ws.serializeAttachment(p);return}
    const pos=validPosition(m.pos);if(!pos)return
-   const previous=p.pos
-   p.moveAt=now;p.pos=pos;ws.serializeAttachment(p);this.broadcast({type:'move',id:p.id,pos},ws)
-   if(p.footballWatch&&p.footballTeam&&insideFootball(pos)&&now-(p.footballContactAt||0)>=150){
-    const state=this.sportState(now),contact=touchFootball(state,p,previous,now)
+   const previous=p.pos,previousAt=p.moveAt||now-200
+   const sporting=p.footballWatch&&p.footballTeam&&insideFootball(pos)
+   if(sporting){
+    const state=this.sportState(now)
+    // Commit a newly reached goal before accepting any old movement packet.
+    if(state.kickoffId&&state.kickoffId!==(p.football?.kickoffId||0)){
+     this.sportPublish(state,now);return
+    }
+    if(now<state.kickoffUntil)return
+    p.moveAt=now;p.pos=pos;ws.serializeAttachment(p);this.broadcast({type:'move',id:p.id,pos},ws)
+    const contact=touchFootball(state,p,previous,now,(now-previousAt)/1000)
     if(contact){p.footballContactAt=now;ws.serializeAttachment(p);this.sportPublish(contact,now)}
+    else if(state.phase==='finished'&&this.football?.phase!=='finished')this.sportPublish(state,now)
+   }else{
+    p.moveAt=now;p.pos=pos;ws.serializeAttachment(p);this.broadcast({type:'move',id:p.id,pos},ws)
    }
    return
   }
