@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {FOOTBALL,freshFootball,advanceFootball,footballSpawn} from '../multiplayer/football-rules.mjs'
 import './footballArena.css'
+import {sportSoundSpatial} from './footballAudio.js'
 // Render sport-only objects on the existing virtual court; the campus collision
 // mesh stays untouched. Network positions remain in a separate sport zone.
 export const SPORT_VIEW=Object.freeze({x:3.72,z:78.2})
@@ -46,16 +47,25 @@ function buildArena(world){
  const shadow=mesh(new T.CircleGeometry(.30,22),new T.MeshBasicMaterial({color:0x193e2e,transparent:true,opacity:.35}),0,.038,0);shadow.rotation.x=-Math.PI/2;field.add(shadow)
  return {scene:world,field,ball,shadow}
 }
-export function createFootballArena({world,player,camera,send,notice,onExit,selfId}){
- let built=buildArena(world),active=false,team=null,state=freshFootball(),members=[],timeDelta=0,lastPoll=0,hadState=false,displayX=0,displayZ=0,lastScore='',vx=0,vz=0,lastCountdown=-1
+export function createFootballArena({world,player,camera,send,notice,onExit,selfId,playSound=()=>{},audible=()=>true}){
+ let built=buildArena(world),active=false,team=null,state=freshFootball(),members=[],timeDelta=0,lastPoll=0,hadState=false,displayX=0,displayZ=0,lastScore='',vx=0,vz=0,lastCountdown=-1,lastSoundEvent='',soundKickoff=0,soundCount=-1,stepDistance=0,stepNumber=0
  const root=$('footballHud')
+ function emit(kind,x=0,z=0,strength=1,variation=0){
+  if(!audible())return
+  const radius=kind==='goal'?58:['kickoff','finish','tick'].includes(kind)?43:kind==='step'?9:32
+  const spatial=sportSoundSpatial(camera,x+SPORT_VIEW.x,z+SPORT_VIEW.z,radius)
+  if(spatial.gain<=.003)return
+  const base=kind==='touch'||kind==='bounce'?.25+.65*clamp(strength/10,0,1):kind==='goal'?.95:kind==='tick'?.38:kind==='step'?.55:.82
+  playSound(kind,base*spatial.gain,spatial.pan,variation)
+ }
+
  function changeTeam(t){if(active&&!send({type:'football-team',team:t}))notice('تعذّر الاتصال بالملعب')}
  $('footballBlue').onclick=()=>changeTeam('blue');$('footballRed').onclick=()=>changeTeam('red');$('footballSpectate').onclick=()=>changeTeam(null)
  $('footballExit').onclick=onExit
  $('footballRestart').onclick=()=>send({type:'football-restart'})
  function setPlayer(t){
   const spawn=footballSpawn(t,members,selfId())
-  Object.assign(player,{x:spawn.x,z:spawn.z,yaw:spawn.yaw,pitch:t?-.16:0,ground:0,jump:0,dy:0});vx=vz=0
+  Object.assign(player,{x:spawn.x,z:spawn.z,yaw:spawn.yaw,pitch:t?-.16:0,ground:0,jump:0,dy:0});vx=vz=0;stepDistance=0
 
  }
  function enter(){
@@ -69,10 +79,16 @@ export function createFootballArena({world,player,camera,send,notice,onExit,self
  function receive(m){
   if(!m?.state||!Array.isArray(m.members))return
   if(!Number.isFinite(m.state.at)||!m.state.ball)return
-  const oldKickoff=state.kickoffId;state=m.state;members=m.members;timeDelta=m.serverNow-Date.now();hadState=true
+  const oldKickoff=state.kickoffId,oldPhase=state.phase,wasReady=hadState;state=m.state;members=m.members;timeDelta=m.serverNow-Date.now();hadState=true
   const next=members.find(v=>v.id===selfId())?.team||null
   if(active&&next!==team){team=next;setPlayer(team);notice(team==='blue'?'انضمّيت للأزرق':team==='red'?'انضمّيت للأحمر':'أنت متفرّج')}
   if(active&&team&&state.kickoffId&&state.kickoffId!==oldKickoff){setPlayer(team);displayX=state.ball.x;displayZ=state.ball.z}
+  const event=state.event
+  if(event&&['touch','bounce','goal'].includes(event.kind)&&Number.isFinite(event.at)&&Number.isFinite(event.x)&&Number.isFinite(event.z)){
+   const key=event.id+':'+event.at+':'+event.kind
+   if(key!==lastSoundEvent){lastSoundEvent=key;if(m.serverNow-event.at<=1400&&m.serverNow-event.at>=-250)emit(event.kind,event.kind==='goal'?0:event.x,event.kind==='goal'?0:event.z,event.strength,event.id)}
+  }
+  if(wasReady&&oldPhase==='playing'&&state.phase==='finished')emit('finish')
   const score=state.blue+':'+state.red
   if(lastScore&&score!==lastScore){if(active&&(state.blue+state.red)>0)notice('هدف! ⚽');displayX=state.ball.x;displayZ=state.ball.z}
   lastScore=score;refresh()
@@ -93,9 +109,16 @@ export function createFootballArena({world,player,camera,send,notice,onExit,self
  }
  function frame(dt,now,connected=true){
   built.field.visible=connected
-  if(!connected){hadState=false;state=freshFootball();members=[];displayX=displayZ=0;return}
+  if(!connected){hadState=false;state=freshFootball();members=[];displayX=displayZ=0;lastSoundEvent='';soundKickoff=0;soundCount=-1;return}
   if(active&&now-lastPoll>850){lastPoll=now;send({type:'football-poll'});refresh()}
-  if(active&&countdown()!==lastCountdown)refresh()
+  const count=countdown()
+  if(state.kickoffId&&count>0){
+   if(soundKickoff!==state.kickoffId){soundKickoff=state.kickoffId;soundCount=-1}
+   if(count!==soundCount){soundCount=count;emit('tick',0,0,1,count)}
+  }else if(soundKickoff&&soundKickoff===state.kickoffId&&soundCount>0){
+   soundCount=0;if(Date.now()+timeDelta-state.kickoffUntil<1100)emit('kickoff')
+  }
+  if(active&&count!==lastCountdown)refresh()
   const predicted=advanceFootball(state,Math.max(state.at,Date.now()+timeDelta)),target=predicted?.ball||state.ball
   const dx=target.x-displayX,dz=target.z-displayZ
   const dist=Math.hypot(dx,dz),lerp=dist>5?1:1-Math.exp(-12*dt),oldX=displayX,oldZ=displayZ
@@ -108,12 +131,14 @@ export function createFootballArena({world,player,camera,send,notice,onExit,self
   const k=s=>Number(keys.has(s)),x=k('KeyD')-k('KeyA')+stickX,z=Math.max(k('KeyW'),k('ArrowUp'))-Math.max(k('KeyS'),k('ArrowDown'))-stickZ
   player.yaw+=((k('ArrowRight')-k('ArrowLeft'))*2.25+edgeTurn*lookGain)*dt
   player.pitch=clamp(player.pitch+(k('PageUp')-k('PageDown'))*dt,-1.2,1.2)
-  const locked=team&&countdown()>0,speed=k('ShiftLeft')||k('ShiftRight')?5.4:3.4
+  const fromX=player.x,fromZ=player.z,locked=team&&countdown()>0,speed=k('ShiftLeft')||k('ShiftRight')?5.4:3.4
   const norm=Math.max(1,Math.hypot(x,z)),targetX=locked?0:speed*(x*Math.cos(player.yaw)+z*Math.sin(player.yaw))/norm,targetZ=locked?0:speed*(x*Math.sin(player.yaw)-z*Math.cos(player.yaw))/norm
   if(locked){vx=vz=0}else{const blend=1-Math.exp(-dt*(Math.hypot(x,z)>.03?12:19));vx+=(targetX-vx)*blend;vz+=(targetZ-vz)*blend;player.x+=vx*dt;player.z+=vz*dt}
   if(team){player.x=clamp(player.x,-FOOTBALL.halfLength+.15,FOOTBALL.halfLength-.15);player.z=clamp(player.z,-FOOTBALL.halfWidth+.15,FOOTBALL.halfWidth-.15)}
   else{player.x=clamp(player.x,-15.8,15.8);player.z=clamp(player.z,8.15,10.1)}
   player.ground=0;player.jump=0;player.dy=0;camera.position.set(player.x+SPORT_VIEW.x,1.635,player.z+SPORT_VIEW.z);camera.rotation.set(player.pitch,-player.yaw,0,'YXZ');camera.updateMatrixWorld()
+  stepDistance+=Math.hypot(player.x-fromX,player.z-fromZ)
+  if(stepDistance>(speed>4?.91:.68)){stepDistance=0;emit('step',player.x,player.z,1,++stepNumber)}
  }
  return {enter,leave,receive,frame,walk,get active(){return active},get scene(){return built?.scene},get team(){return team},get teams(){return new Map(members.map(p=>[p.id,p.team]))}}
 }

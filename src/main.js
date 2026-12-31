@@ -876,7 +876,7 @@ async function init(){
    capture(){const world=indoor()?inside.scene:scene;if(camera.parent!==world)world.add(camera);if(!indoor())traffic.prepare(camera);renderer.render(world,camera);const c=document.createElement('canvas'),w=game.width,h=game.height;const scale=Math.min(1,1200/Math.max(w,h));c.width=Math.max(1,Math.round(w*scale));c.height=Math.max(1,Math.round(h*scale));c.getContext('2d').drawImage(game,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.87)}
   });
   $('phoneOpen').onclick=()=>{if(ready&&!arcade?.active&&!dialog&&!pranks.game.ending)phone.open()};
-  football=createFootballArena({world:scene,player,camera,send:payload=>multiplayer?.sendFootball(payload),notice,onExit:()=>exitFootball(),selfId:()=>multiplayer?.selfId})
+  football=createFootballArena({world:scene,player,camera,send:payload=>multiplayer?.sendFootball(payload),notice,onExit:()=>exitFootball(),selfId:()=>multiplayer?.selfId,playSound:(...args)=>sound.sportEffect(...args),audible:()=>active&&!dialog&&!indoor()&&!muted})
   multiplayer=createMultiplayer({
     show:showPanel,close:closePanel,notice,onFootball:m=>football.receive(m),onPiano:(enabled,state,serverNow)=>club.setShared(enabled,state,serverNow),onSeat:setPianoSeat,onPianoNote:(note,on,velocity)=>club.hearNote(note,on,velocity),onGesture:(kind,name,toMe)=>{if(kind==='clap')sound.clap();else if(toMe)notice(name+' يحيّيك 👋')},
     getState(){if(!ready||!active||arcade?.active)return null;return {x:player.x,y:player.ground+player.jump,z:player.z,yaw:player.yaw,zone:football?.active?FOOTBALL.zone:floor??-1}},

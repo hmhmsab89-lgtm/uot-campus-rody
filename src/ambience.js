@@ -1,11 +1,12 @@
 import catFile from './assets/cat.mp3?inline'
 import {createPianoVoice} from './livePiano.js'
+import {createSportSoundPlayer} from './footballAudio.js'
 
 // Original procedural piano vignette and game cat effect. Decode once using
 // the same context as the campus soundscape, after the start gesture.
 export function createAmbience() {
   let ctx, master, noise, wind, road, tyres, water
-  let piano,meow,track,volume,pan,cry,performanceRevision=0,trackOrigin=0,liveVoice
+  let sportAudio,piano,meow,track,volume,pan,cry,performanceRevision=0,trackOrigin=0,liveVoice
   async function decode(file){
     const data=await (await fetch(file)).arrayBuffer()
     return ctx.decodeAudioData(data)
@@ -218,7 +219,12 @@ export function createAmbience() {
     envelope(o,t,kind==='duck'?.021:.072,.004,.153,0)
     o.start(t);o.stop(t+.16)
   }
-  return {resume,mute,update,door,clap,impact,effect,concert,purr,silence,setPerformance,performanceMotion,livePianoNote,clearLivePiano,
+  function sportEffect(kind,level,pan,variation){
+    if(!active())return
+    if(!sportAudio)sportAudio=createSportSoundPlayer(ctx,master)
+    sportAudio(kind,level,pan,variation)
+  }
+  return {resume,mute,update,door,clap,impact,effect,sportEffect,concert,purr,silence,setPerformance,performanceMotion,livePianoNote,clearLivePiano,
     get duration(){return piano?.duration??0},
     get hasPerformance(){return !!piano},
     get performing(){return !!track},
