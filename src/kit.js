@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {localPaving} from './passageAppearance.js'
 import fascia from './assets/fascia.jpg'
 import blind from './assets/blind.jpg'
 import drape from './assets/drape.jpg'
@@ -153,6 +154,7 @@ export function makeMaterials() {
     grad.addColorStop(0,'#190f069f');grad.addColorStop(.2,'#27160944');grad.addColorStop(1,'#24130900')
     g.fillStyle=grad;g.fillRect(0,0,w,h)
   })})
+  const warmPaving=interlock('#b99b86');localPaving(m.grey,warmPaving.map);warmPaving.dispose()
   return m
 }
 

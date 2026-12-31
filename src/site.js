@@ -11,6 +11,7 @@ import {createTechnician} from './technician.js'
 import {createVisitors,styles} from './visitors.js'
 import {approachRoad} from './approachRoad.js'
 import {fountain} from './fountain.js'
+import {applyPassageTints} from './passageAppearance.js'
 
 export function site(scene,solid,m){
   const b=kit(scene,m), {box,face,flat,beam,cyl,shadow}=b
@@ -214,6 +215,7 @@ export function site(scene,solid,m){
   const positions=flag.geometry.attributes.position
   b.done()
   plants.finish()
+  applyPassageTints(scene,m)
   const people=createPeople(scene)
   people.stand(6.38,7.664,-.94,1);people.stand(5.54,8.42,2.287,0)
   people.walk([[22.52,8.52],[8.55,8.52]],1.19,3,.76)

@@ -116,7 +116,7 @@ export function college(scene,solid,m){
   const {box,face,flat,cyl,beam,origin,done,shadow}=kit(scene,m)
   const rnd=seeded(1983), pick=a=>a[Math.floor(rnd()*a.length)]
   const rail=0x484039, offwhite=0xebe6da, silver=0xbdb9b0
-  const tiles=[0,1,2].map(i=>limestone(m,i))
+  const tiles=[0,1,2].map(i=>limestone(m,i));for(const material of tiles)material.userData.limestoneFacade=true
   const darkGlass=glazing(false),frosted=glazing(true)
   const mesh=grille(true),bars=grille(false)
   const vents=mapped(surface(240,150,(g,w,h)=>{
