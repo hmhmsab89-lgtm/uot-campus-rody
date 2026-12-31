@@ -1,0 +1,26 @@
+import assert from 'node:assert/strict'
+import {CampusRoom} from '../multiplayer/worker.mjs'
+import {freshFootball,advanceFootball,kickFootball,reconcileFootball,FOOTBALL} from '../multiplayer/football-rules.mjs'
+const real=Date.now;let now=100000;Date.now=()=>now
+class S{constructor(id){this.att={id,name:null,at:now,voice:false,rateAt:0,rate:0,chatAt:0,voiceAt:0};this.messages=[]}deserializeAttachment(){return structuredClone(this.att)}serializeAttachment(a){this.att=structuredClone(a)}send(s){this.messages.push(JSON.parse(s))}close(){this.closed=true}}
+const sockets=Array.from({length:6},(_,i)=>new S('p'+i));const room=new CampusRoom({getWebSockets:()=>sockets.filter(s=>!s.closed)}, {})
+const send=(i,m)=>room.webSocketMessage(sockets[i],JSON.stringify(m));const state=i=>sockets[i].messages.findLast(m=>m.type==='football')?.state;const msg=i=>sockets[i].messages.findLast(m=>m.type==='football');
+const pos=(x,z)=>({x,y:0,z,yaw:Math.PI/2,zone:FOOTBALL.zone})
+try{
+ for(let i=0;i<6;i++)send(i,{type:'join',name:'P'+i})
+ send(0,{type:'football-watch',enabled:true});send(0,{type:'football-team',team:'blue'});assert.equal(state(0).phase,'practice')
+ send(1,{type:'football-watch',enabled:true});send(1,{type:'football-team',team:'red'});assert.equal(state(0).phase,'playing');assert.equal(state(1).endsAt,now+300000)
+ send(2,{type:'football-watch',enabled:true});send(2,{type:'football-team',team:'blue'});send(3,{type:'football-watch',enabled:true});send(3,{type:'football-team',team:'blue'});assert.equal(sockets[3].att.footballTeam,null)
+ assert(!sockets[4].messages.some(m=>m.type==='football'))
+ now+=1200;send(0,{type:'move',pos:pos(0,0)});send(1,{type:'move',pos:pos(-8,0)});send(1,{type:'football-kick',kind:'shoot',yaw:0});assert.equal(state(1).ball.vx,0)
+ send(0,{type:'football-kick',kind:'shoot',yaw:Math.PI/2});assert(state(1).ball.vx>10);assert.equal(state(0).rev,state(1).rev)
+ now+=1000;send(1,{type:'football-poll'});assert(state(1).ball.x>4)
+ // Hibernation rebuilds from serialized state; no score/ball loss.
+ const resumed=new CampusRoom({getWebSockets:()=>sockets.filter(s=>!s.closed)}, {});assert(resumed.sportState(now).ball.x>4)
+ // Simulated goal line crossing and wall correction, no physical scene coordinates.
+ let goal={...freshFootball(now),phase:'playing',endsAt:now+50000,ball:{x:13.8,z:0,vx:9,vz:0}};assert.equal(advanceFootball(goal,now+120).blue,1)
+ const bounce={...goal,ball:{x:13.8,z:5,vx:9,vz:0}};assert(advanceFootball(bounce,now+120).ball.vx<0);assert.equal(advanceFootball(bounce,now+120).blue,0)
+ let ended=advanceFootball(goal,now+60000);assert.equal(ended.phase,'finished')
+ now+=1200;send(1,{type:'football-watch',enabled:false});assert.equal(state(0).phase,'practice');room.webSocketClose(sockets[0]);assert(!msg(2).members.some(p=>p.id==='p0'))
+ console.log('PASS: football solo practice, shared match clock and ball, 2 per team, spectator isolation, far kick rejection, room hibernation, goals/bounces, leaving')
+}finally{Date.now=real}

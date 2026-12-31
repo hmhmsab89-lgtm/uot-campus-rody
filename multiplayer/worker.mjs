@@ -1,4 +1,5 @@
 import {nearVirtual,nearVirtualMusician,validEmote} from './social-rules.mjs'
+import {FOOTBALL,teamChoice,freshFootball,footballMembers,reconcileFootball,advanceFootball,kickFootball} from './football-rules.mjs'
 // Social game rooms: no GPS, account database, recordings or message storage.
 // Directory stores only room metadata and opaque connection capabilities.
 const ROOM=/^(?:public|[A-Z0-9]{8,12}|[a-f0-9]{32})$/
@@ -53,6 +54,55 @@ export class CampusRoom {
   this.piano=state
   for(const ws of this.sockets()){const p=ws.deserializeAttachment();if(p?.name){p.piano=state;ws.serializeAttachment(p)}}
   this.broadcast({type:'piano',state,serverNow:now})
+ }
+ sportState(now){
+  const states=[this.football,...this.sockets().map(ws=>ws.deserializeAttachment()?.football)].filter(Boolean)
+  return advanceFootball(states.sort((a,b)=>b.rev-a.rev)[0]||freshFootball(now),now)
+ }
+ sportPublish(state,now,except,only=null){
+  const members=footballMembers(this.peers(except))
+  this.football=state
+  for(const ws of this.sockets()){
+   if(ws===except||only&&ws!==only)continue
+   const p=ws.deserializeAttachment()
+   if(p?.name&&p.footballWatch){p.football=state;ws.serializeAttachment(p);this.send(ws,{type:'football',state,members,serverNow:now})}
+  }
+ }
+ sportMessage(ws,p,m,now){
+  if(m.type==='football-watch'){
+   p.footballWatch=m.enabled===true;p.footballTeam=null;delete p.football;ws.serializeAttachment(p)
+   let state=this.sportState(now);state=reconcileFootball(state,footballMembers(this.peers()),now)
+   if(!this.peers().some(x=>x.footballWatch))state={...freshFootball(now),rev:state.rev+1}
+   this.sportPublish(state,now);return
+  }
+  if(!p.footballWatch)return
+  let state=this.sportState(now),members=footballMembers(this.peers())
+  if(m.type==='football-team'){
+   if(now-(p.footballTeamAt||0)<700)return
+   const team=teamChoice(m.team)
+   if(m.team!==null&&!team)return
+   if(team&&members.filter(v=>v.id!==p.id&&v.team===team).length>=FOOTBALL.maxTeam){this.send(ws,{type:'error',message:'الفريق ممتلئ'});return}
+   p.footballTeam=team;p.footballTeamAt=now;ws.serializeAttachment(p)
+   state=reconcileFootball(state,footballMembers(this.peers()),now);this.sportPublish(state,now);return
+  }
+  if(m.type==='football-kick'){
+   if(now-(p.footballKickAt||0)<350)return
+   state=reconcileFootball(state,members,now)
+   const kicked=kickFootball(state,p,m.kind,m.yaw,now)
+   if(!kicked){this.sportPublish(state,now,undefined,ws);return}
+   p.footballKickAt=now;ws.serializeAttachment(p);this.sportPublish(kicked,now);return
+  }
+  if(m.type==='football-restart'){
+   if(state.phase!=='finished'||!p.footballTeam)return
+   this.sportPublish(reconcileFootball(state,members,now,true),now);return
+  }
+  if(m.type==='football-poll'){
+   if(now-(p.footballPollAt||0)<650)return
+   p.footballPollAt=now;ws.serializeAttachment(p)
+   const before=this.football;state=reconcileFootball(state,members,now)
+   // Broadcast only actual changes; idle requests merely synchronize the requester.
+   this.sportPublish(state,now,undefined,before&&state.rev===before.rev?ws:null)
+  }
  }
  peers(except){return this.sockets().filter(s=>s!==except).map(s=>s.deserializeAttachment()).filter(p=>p?.name)}
  send(ws,data){try{ws.send(JSON.stringify(data))}catch{}}
@@ -121,9 +171,11 @@ export class CampusRoom {
   if(now-p.rateAt>=1000){p.rateAt=now;p.rate=0}
   if(m.type==='signal'&&!p.voice)return
   if(m.type!=='signal'&&++p.rate>40){ws.serializeAttachment(p);return}
+  if(['football-watch','football-team','football-kick','football-restart','football-poll'].includes(m.type)){this.sportMessage(ws,p,m,now);return}
   if(m.type==='seat'){
    if(m.occupy===true&&p.seatAt&&now-p.seatAt<500)return
    const occupy=m.occupy===true,holder=this.seatHolder(ws)
+   if(occupy&&p.footballWatch)return
    if(occupy&&holder){this.send(ws,{type:'error',message:'مقعد البيانو مشغول حالياً'});return}
    p.seated=occupy;p.seatAt=now;ws.serializeAttachment(p)
    this.broadcast({type:'seat',holder:occupy?publicPeer(p):holder?publicPeer(holder):null});return
@@ -183,6 +235,6 @@ export class CampusRoom {
   if(m.type==='ping')this.send(ws,{type:'pong'})
   ws.serializeAttachment(p)
  }
- webSocketClose(ws){const p=ws.deserializeAttachment();if(p?.name){this.broadcast({type:'leave',id:p.id},ws);if(p.seated)this.broadcast({type:'seat',holder:null},ws)}try{ws.close()}catch{}}
+ webSocketClose(ws){const p=ws.deserializeAttachment();if(p?.name){this.broadcast({type:'leave',id:p.id},ws);if(p.seated)this.broadcast({type:'seat',holder:null},ws);if(p.footballWatch){const now=Date.now();let state=reconcileFootball(this.sportState(now),footballMembers(this.peers(ws)),now);if(!this.peers(ws).some(x=>x.footballWatch))state={...freshFootball(now),rev:state.rev+1};this.sportPublish(state,now,ws)}}try{ws.close()}catch{}}
  webSocketError(ws){this.webSocketClose(ws)}
 }
