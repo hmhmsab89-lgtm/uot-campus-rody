@@ -1,0 +1,30 @@
+#onlineOpen{position:absolute;top:calc(var(--pad) + 53px);right:calc(var(--pad) + 225px);min-height:38px;padding:6px 13px;font-size:13px;background:#173d44ee;border:1px solid #65d2c2;border-radius:11px;color:#e7fff9;white-space:nowrap}
+#onlineOpen.online-active{background:#215747;color:#a7ffcc}
+#onlineChatBadge{position:absolute;top:calc(var(--pad) + 45px);right:calc(var(--pad) + 213px);background:#ffcf67;color:#201c15;border-radius:9px;font-size:11px;padding:1px 5px;pointer-events:none}
+#onlineVoiceHud{position:absolute;top:calc(var(--pad) + 100px);right:var(--pad);padding:6px 12px;border-radius:9px;background:#182d3ced;border:1px solid #bceee9;color:#e8fffd;font-size:12px}
+#onlineVoiceHud.live{background:#853831;color:#fff}
+#onlineLaunch{padding:8px 16px;background:#1e484b;border:1px solid #75e0d5}
+#onlinePanel section{width:min(560px,94vw);max-height:92dvh;overflow:auto;touch-action:pan-y;overscroll-behavior:contain;display:block;padding:20px;border:1px solid #78c9c180;border-radius:17px;background:#18242cf5}
+#onlinePanel h1{font-size:23px;color:#b9fcf2}
+#onlinePanel p{font-size:13px;color:#c7d9dc;line-height:1.65}
+#onlinePanel label{display:grid;gap:6px;margin:12px 0;font-size:14px;color:#e8fcfb}
+#onlinePanel input{width:100%;min-height:43px;border-radius:8px;padding:8px 10px;background:#0f1b21;border:1px solid #698e93;color:white;user-select:text;touch-action:manipulation}
+#onlinePanel button{padding:8px 12px;min-height:42px;border-radius:8px;background:#29434a;color:#e9fffb;border:1px solid #668b8e}
+#onlinePanel button.primary{background:#76edda;color:#143632;border:none}
+#onlinePanel button:disabled{opacity:.5}
+#onlinePanel header{display:flex;align-items:center;justify-content:space-between}
+#onlinePanel header button{min-width:44px}
+#onlinePanel .online-row{display:flex;flex-wrap:wrap;gap:7px;margin:8px 0}
+#onlinePanel .online-row>*{flex:1}
+#onlineMembers{padding:0;margin:5px 0;max-height:108px;overflow-y:auto;touch-action:pan-y;list-style:none}
+#onlineMembers li{display:flex;align-items:center;justify-content:space-between;padding:3px 5px;border-bottom:1px solid #40565c;font-size:13px}
+#onlineMembers button{min-height:29px;padding:3px 7px;font-size:11px}
+#onlineMessages{height:19dvh;min-height:88px;background:#112127;border:1px solid #446469;border-radius:9px;overflow-y:auto;touch-action:pan-y;padding:8px;user-select:text}
+#onlineMessages div{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6;font-size:13px;padding:3px 0}
+#onlineMessages b{color:#8ceadd}
+#onlineChatForm{display:flex;gap:6px;margin:7px 0}
+#onlineChatForm input{flex:1;min-width:0}
+#onlinePanel small{font-size:11px;color:#c3d9da}
+#onlineStatus{min-height:22px;color:#ffdc8e!important;margin:8px 0}
+@media(max-width:470px){#onlineOpen{right:calc(var(--pad) + 174px);top:calc(var(--pad) + 44px);min-height:32px;padding:5px 8px;font-size:11px}#onlineChatBadge{right:calc(var(--pad) + 166px);top:calc(var(--pad) + 38px)}#onlineVoiceHud{top:calc(var(--pad) + 81px)}#onlinePanel section{padding:13px;max-height:96dvh}}
+body.arcade-active #onlineOpen,body.arcade-active #onlineVoiceHud{display:none!important}
