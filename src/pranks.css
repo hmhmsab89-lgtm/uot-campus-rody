@@ -59,7 +59,7 @@ body.armed #dragTip.on{bottom:calc(var(--pad) + 55px)}
  .slot{font-size:14px}.slot kbd{top:4px;left:4px}
  #kitOptions,#howTo,#credit{margin-top:7px}
  .kit-icon{height:40px}
- .armed #use{bottom:20%}
+ .armed #contextActions{bottom:20%}
 }
 @media(max-width:900px){
  #whisper section{width:44vw}
@@ -79,7 +79,7 @@ body.armed #dragTip.on{bottom:calc(var(--pad) + 55px)}
  #whisper h1{font-size:20px}
  #kitBar{bottom:calc(var(--pad) + 131px);left:var(--pad);transform:none}
  #gear{padding:7px}
- .armed #use{bottom:33%}
+ .armed #contextActions{bottom:33%}
  #contents{grid-template-columns:1fr 1fr}
 }
 @media(max-height:500px) and (orientation:landscape){

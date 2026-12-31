@@ -1,6 +1,7 @@
-#use{position:absolute;bottom:16%;left:50%;transform:translateX(-50%);padding:9px 16px;gap:10px;background:#121c22ee;color:#fff;border:1px solid #ffffff40;border-bottom:3px solid var(--gold);box-shadow:0 5px 30px #14121940;font-weight:700;white-space:nowrap}
+#contextActions{position:absolute;bottom:16%;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:10px;width:max-content;max-width:calc(100% - 24px);pointer-events:none;z-index:2}
+#use{position:relative;max-width:100%;min-height:44px;touch-action:manipulation;padding:9px 16px;gap:10px;background:#121c22ee;color:#fff;border:1px solid #ffffff40;border-bottom:3px solid var(--gold);box-shadow:0 5px 30px #14121940;font-weight:700;white-space:normal;text-align:center}
 #use kbd{width:28px;height:28px;color:#251b0d;background:var(--gold);border:0;font-size:16px}
-#use:active{transform:translateX(-50%) scale(.98)}
+#use:active{transform:scale(.98)}
 #lesson{place-items:center end;padding:var(--pad);background:linear-gradient(90deg,#08142072,transparent 73%);backdrop-filter:none}
 #lesson section{max-width:min(385px,45vw);padding:20px}
 #subject,#result,#newGame{color:var(--gold)}
@@ -37,12 +38,12 @@
  #mapScreen .destinations{grid-template-columns:repeat(3,1fr);gap:5px}
  #bigMap{max-height:85dvh}
  #mapScreen p{font-size:12px;margin:1px}
- #use{bottom:10%;font-size:13px}
+ #contextActions{bottom:10%}#use{font-size:13px}
 }
 @media (max-width:660px){
  #lesson{place-items:end center;background:linear-gradient(0deg,#0410188c,transparent)}
  #lesson section{max-width:100%;max-height:64dvh}
- #use{bottom:24%;font-size:14px}
+ #contextActions{bottom:24%}#use{font-size:14px}
  #notice{white-space:normal;width:max-content;max-width:90vw}
 }
 @media (pointer:coarse){
@@ -53,3 +54,8 @@
  .objective{max-width:28vw}
  #goal{white-space:normal}
 }
+
+/* Shared flow reserves space for both social and primary actions, including iPad. */
+@media (pointer:coarse){#contextActions{bottom:max(16%,calc(var(--pad) + 116px + env(safe-area-inset-bottom,0px)));gap:10px}}
+@media (pointer:coarse) and (max-width:660px) and (orientation:portrait){#contextActions{bottom:max(24%,calc(var(--pad) + 116px + env(safe-area-inset-bottom,0px)))}}
+@media (pointer:coarse) and (max-height:500px) and (orientation:landscape){#contextActions{bottom:max(10%,env(safe-area-inset-bottom,0px));max-width:calc(100% - 300px);gap:6px}}
