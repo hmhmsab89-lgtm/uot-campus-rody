@@ -1,5 +1,5 @@
 import {nearVirtual,nearVirtualMusician,validEmote} from './social-rules.mjs'
-import {FOOTBALL,teamChoice,freshFootball,footballMembers,reconcileFootball,advanceFootball,kickFootball} from './football-rules.mjs'
+import {FOOTBALL,insideFootball,teamChoice,freshFootball,footballMembers,reconcileFootball,advanceFootball,touchFootball} from './football-rules.mjs'
 // Social game rooms: no GPS, account database, recordings or message storage.
 // Directory stores only room metadata and opaque connection capabilities.
 const ROOM=/^(?:public|[A-Z0-9]{8,12}|[a-f0-9]{32})$/
@@ -65,7 +65,7 @@ export class CampusRoom {
   for(const ws of this.sockets()){
    if(ws===except||only&&ws!==only)continue
    const p=ws.deserializeAttachment()
-   if(p?.name&&p.footballWatch){p.football=state;ws.serializeAttachment(p);this.send(ws,{type:'football',state,members,serverNow:now})}
+   if(p?.name){p.football=state;ws.serializeAttachment(p);this.send(ws,{type:'football',state,members,serverNow:now})}
   }
  }
  sportMessage(ws,p,m,now){
@@ -84,13 +84,6 @@ export class CampusRoom {
    if(team&&members.filter(v=>v.id!==p.id&&v.team===team).length>=FOOTBALL.maxTeam){this.send(ws,{type:'error',message:'الفريق ممتلئ'});return}
    p.footballTeam=team;p.footballTeamAt=now;ws.serializeAttachment(p)
    state=reconcileFootball(state,footballMembers(this.peers()),now);this.sportPublish(state,now);return
-  }
-  if(m.type==='football-kick'){
-   if(now-(p.footballKickAt||0)<350)return
-   state=reconcileFootball(state,members,now)
-   const kicked=kickFootball(state,p,m.kind,m.yaw,now)
-   if(!kicked){this.sportPublish(state,now,undefined,ws);return}
-   p.footballKickAt=now;ws.serializeAttachment(p);this.sportPublish(kicked,now);return
   }
   if(m.type==='football-restart'){
    if(state.phase!=='finished'||!p.footballTeam)return
@@ -164,14 +157,14 @@ export class CampusRoom {
    if(m.type!=='join'||now-p.at>30000){ws.close(1008,'Join required');return}
    const name=text(m.name,24);if(!name){this.send(ws,{type:'error',message:'اختر اسماً صالحاً'});return}
    const occupied=new Set(this.peers(ws).map(v=>v.slot));p.slot=Array.from({length:MAX_PLAYERS},(_,i)=>i).find(i=>!occupied.has(i))??0
-   p.name=name;p.avatar=avatarChoice(m.avatar);p.piano=this.pianoState(now);ws.serializeAttachment(p)
-   this.send(ws,{type:'welcome',id:p.id,slot:p.slot,peers:this.peers(ws).map(publicPeer),piano:p.piano,serverNow:now,seat:(this.seatHolder(ws)?publicPeer(this.seatHolder(ws)):null)})
+   p.name=name;p.avatar=avatarChoice(m.avatar);p.piano=this.pianoState(now);p.football=this.sportState(now);ws.serializeAttachment(p)
+   this.send(ws,{type:'welcome',id:p.id,slot:p.slot,peers:this.peers(ws).map(publicPeer),piano:p.piano,football:{state:p.football,members:footballMembers(this.peers()),serverNow:now},serverNow:now,seat:(this.seatHolder(ws)?publicPeer(this.seatHolder(ws)):null)})
    this.broadcast({type:'peer',peer:publicPeer(p)},ws);return
   }
   if(now-p.rateAt>=1000){p.rateAt=now;p.rate=0}
   if(m.type==='signal'&&!p.voice)return
   if(m.type!=='signal'&&++p.rate>40){ws.serializeAttachment(p);return}
-  if(['football-watch','football-team','football-kick','football-restart','football-poll'].includes(m.type)){this.sportMessage(ws,p,m,now);return}
+  if(['football-watch','football-team','football-restart','football-poll'].includes(m.type)){this.sportMessage(ws,p,m,now);return}
   if(m.type==='seat'){
    if(m.occupy===true&&p.seatAt&&now-p.seatAt<500)return
    const occupy=m.occupy===true,holder=this.seatHolder(ws)
@@ -208,7 +201,13 @@ export class CampusRoom {
   if(m.type==='move'){
    if(p.moveAt&&now-p.moveAt<150){ws.serializeAttachment(p);return}
    const pos=validPosition(m.pos);if(!pos)return
-   p.moveAt=now;p.pos=pos;ws.serializeAttachment(p);this.broadcast({type:'move',id:p.id,pos},ws);return
+   const previous=p.pos
+   p.moveAt=now;p.pos=pos;ws.serializeAttachment(p);this.broadcast({type:'move',id:p.id,pos},ws)
+   if(p.footballWatch&&p.footballTeam&&insideFootball(pos)&&now-(p.footballContactAt||0)>=150){
+    const state=this.sportState(now),contact=touchFootball(state,p,previous,now)
+    if(contact){p.footballContactAt=now;ws.serializeAttachment(p);this.sportPublish(contact,now)}
+   }
+   return
   }
   if(m.type==='chat'){
    if(now-p.chatAt<1200){this.send(ws,{type:'error',message:'انتظر قليلاً قبل إرسال رسالة ثانية'});return}

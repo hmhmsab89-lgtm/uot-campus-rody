@@ -1,5 +1,5 @@
 // Football only uses an abstract virtual arena. It has no GPS or real-world access geometry.
-export const FOOTBALL=Object.freeze({zone:11,halfLength:14,halfWidth:7.5,goalHalfWidth:2.15,matchMs:300000,maxTeam:2,kickRange:1.45})
+export const FOOTBALL=Object.freeze({zone:11,halfLength:14,halfWidth:7.5,goalHalfWidth:2.15,matchMs:300000,maxTeam:2,contactRadius:.67})
 const clamp=(n,a,b)=>Math.min(b,Math.max(a,n))
 export const teamChoice=t=>t==='blue'||t==='red'?t:null
 export function freshFootball(now=Date.now()){return {rev:0,phase:'lobby',blue:0,red:0,endsAt:0,at:now,ball:{x:0,z:0,vx:0,vz:0},kickoffUntil:0}}
@@ -36,9 +36,25 @@ export function advanceFootball(state,now){
  if(Math.hypot(b.vx,b.vz)<.08)b.vx=b.vz=0
  return {...state,rev:state.rev+1,at:now,ball:b}
 }
-export function kickFootball(state,p,kind,yaw,now){
- if(!['playing','practice'].includes(state.phase)||now<state.kickoffUntil||!teamChoice(p.footballTeam)||p.seated||!p.footballWatch||!insideFootball(p.pos)||!['pass','shoot'].includes(kind)||!Number.isFinite(yaw))return null
- if(Math.hypot(p.pos.x-state.ball.x,p.pos.z-state.ball.z)>FOOTBALL.kickRange)return null
- const speed=kind==='shoot'?14:6.6
- return {...state,rev:state.rev+1,at:now,ball:{...state.ball,vx:Math.sin(yaw)*speed,vz:-Math.cos(yaw)*speed}}
+// Contacts derive from consecutive validated virtual sport poses, not aim or buttons.
+export function touchFootball(state,p,previous,now){
+ if(!['playing','practice'].includes(state.phase)||now<state.kickoffUntil||!teamChoice(p.footballTeam)||p.seated||!p.footballWatch||!insideFootball(p.pos)||!insideFootball(previous))return null
+ const dx=p.pos.x-previous.x,dz=p.pos.z-previous.z,len=Math.hypot(dx,dz)
+ if(len<.035||len>1.55)return null // Reject spawn/teleport displacement.
+ const ux=dx/len,uz=dz/len,b=state.ball
+ const along=(b.x-previous.x)*ux+(b.z-previous.z)*uz
+ if(along<-.20||along>len+FOOTBALL.contactRadius)return null
+ const t=clamp(along,0,len),cx=previous.x+ux*t,cz=previous.z+uz*t
+ const nx=b.x-cx,nz=b.z-cz,d=Math.hypot(nx,nz)
+ if(d>FOOTBALL.contactRadius)return null
+ // Only push toward the ball. A glancing contact deflects with the approach.
+ const dot=nx*ux+nz*uz
+ if(dot<-.10)return null
+ const ax=ux*.8+(d>.015?nx/d:ux)*.2,az=uz*.8+(d>.015?nz/d:uz)*.2
+ const norm=Math.hypot(ax,az)||1,speed=clamp(len/.2*2.25,2.4,13)
+ const vx=ax/norm*speed+b.vx*.23,vz=az/norm*speed+b.vz*.23,cap=Math.max(1,Math.hypot(vx,vz)/14)
+ // Separate the ball from the player's body, preserving boundary/goal logic.
+ const x=clamp(p.pos.x+ax/norm*(FOOTBALL.contactRadius+.07),-FOOTBALL.halfLength+.035,FOOTBALL.halfLength-.035)
+ const z=clamp(p.pos.z+az/norm*(FOOTBALL.contactRadius+.07),-FOOTBALL.halfWidth+.035,FOOTBALL.halfWidth-.035)
+ return {...state,rev:state.rev+1,at:now,ball:{x,z,vx:vx/cap,vz:vz/cap}}
 }
