@@ -1,3 +1,4 @@
+import {nearVirtual,nearVirtualMusician,validEmote} from './social-rules.mjs'
 // Social game rooms: no GPS, account database, recordings or message storage.
 // Directory stores only room metadata and opaque connection capabilities.
 const ROOM=/^(?:public|[A-Z0-9]{8,12}|[a-f0-9]{32})$/
@@ -126,6 +127,17 @@ export class CampusRoom {
    if(occupy&&holder){this.send(ws,{type:'error',message:'مقعد البيانو مشغول حالياً'});return}
    p.seated=occupy;p.seatAt=now;ws.serializeAttachment(p)
    this.broadcast({type:'seat',holder:occupy?publicPeer(p):holder?publicPeer(holder):null});return
+  }
+  if(m.type==='gesture'){
+   if(p.seated||!validEmote(m.kind)||!p.pos||now-(p.gestureAt||0)<2200)return
+   const target=typeof m.target==='string'?m.target:''
+   if(target==='musician'){if(!nearVirtualMusician(p.pos))return}
+   else {
+    if(m.kind!=='wave'||target===p.id)return
+    const other=this.peers(ws).find(v=>v.id===target)
+    if(!other||!nearVirtual(p.pos,other.pos))return
+   }
+   p.gestureAt=now;ws.serializeAttachment(p);this.broadcast({type:'gesture',id:p.id,kind:m.kind,target},ws);return
   }
   if(m.type==='piano-note'){
    if(!p.seated||!Number.isInteger(m.note)||m.note<48||m.note>84||typeof m.on!=='boolean')return

@@ -121,3 +121,16 @@ assert.deepEqual(noteSockets[2].messages.at(-1),noteSockets[1].messages.at(-1))
 noteRoom.webSocketMessage(noteSockets[0],JSON.stringify({type:'piano-note',note:69,on:false,velocity:0}))
 assert.equal(noteSockets[2].messages.at(-1).on,false)
 console.log('PASS: live musical note relay limited to seated performer, exact note and velocity, note release')
+const {rody}=await import('../src/layout.js')
+const emoteSockets=[new Socket('wave-a'),new Socket('wave-b'),new Socket('wave-c')]
+const emoteRoom=new CampusRoom({getWebSockets:()=>emoteSockets}, {})
+for(const s of emoteSockets)emoteRoom.webSocketMessage(s,JSON.stringify({type:'join',name:s.att.id}))
+const setPos=(s,pos)=>{const v=s.deserializeAttachment();v.pos=pos;v.gestureAt=0;s.serializeAttachment(v)}
+setPos(emoteSockets[0],{x:0,y:0,z:0,zone:0});setPos(emoteSockets[1],{x:2,y:0,z:0,zone:0});setPos(emoteSockets[2],{x:12,y:0,z:0,zone:0})
+const n=emoteSockets[1].messages.length
+const emote=(s,kind,target)=>emoteRoom.webSocketMessage(s,JSON.stringify({type:'gesture',kind,target}))
+emote(emoteSockets[0],'clap','musician');emote(emoteSockets[0],'wave','wave-c');assert.equal(emoteSockets[1].messages.length,n)
+emote(emoteSockets[0],'wave','wave-b');assert.deepEqual(emoteSockets[1].messages.at(-1),{type:'gesture',id:'wave-a',kind:'wave',target:'wave-b'})
+const after=emoteSockets[1].messages.length;emote(emoteSockets[0],'wave','wave-b');assert.equal(emoteSockets[1].messages.length,after)
+setPos(emoteSockets[0],{x:rody.x,y:0,z:rody.z,zone:-1});emote(emoteSockets[0],'clap','musician');assert.equal(emoteSockets[1].messages.at(-1).kind,'clap')
+console.log('PASS: emote proximity, same floor, musician NPC, rate limit, broadcast')
