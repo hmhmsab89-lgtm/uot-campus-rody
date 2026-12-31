@@ -76,3 +76,18 @@ const publicRes=await worker.fetch(new Request('https://example.com/room/public'
 assert.equal(await publicRes.text(),'public room routing')
 assert.equal(target,'public')
 console.log('PASS: shared lobby route without room code; legacy rooms unaffected')
+const musicSockets=[new Socket('music-1'),new Socket('music-2'),new Socket('music-3')]
+const musicCtx={getWebSockets:()=>musicSockets.filter(s=>!s.closed)}
+const musicRoom=new CampusRoom(musicCtx,{})
+for(const s of musicSockets.slice(0,2))musicRoom.webSocketMessage(s,JSON.stringify({type:'join',name:s.att.id}))
+musicRoom.webSocketMessage(musicSockets[0],JSON.stringify({type:'piano',track:'private-floating'}))
+const first=musicSockets[0].messages.at(-1),second=musicSockets[1].messages.at(-1)
+assert.equal(first.type,'piano');assert.deepEqual(first,second);assert.equal(first.state.track,'private-floating')
+assert.equal(first.state.startAt-first.serverNow,1500)
+const resumed=new CampusRoom(musicCtx,{})
+resumed.webSocketMessage(musicSockets[2],JSON.stringify({type:'join',name:'late'}))
+assert.deepEqual(musicSockets[2].messages.at(-1).piano,first.state)
+assert.equal(resumed.pianoState(first.state.startAt+70000).track,null)
+resumed.webSocketMessage(musicSockets[1],JSON.stringify({type:'piano',track:'other-track'}))
+assert.equal(musicSockets[1].messages.at(-1).type,'error')
+console.log('PASS: same piano timestamp broadcast, late join state restored, expiry, rate/track validation')

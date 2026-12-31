@@ -10,6 +10,7 @@ export async function passwordHash(salt,password){return Array.from(new Uint8Arr
 const cors=(response,origin)=>{const h=new Headers(response.headers);h.set("Access-Control-Allow-Origin",origin);h.set("Vary","Origin");h.set("Access-Control-Allow-Methods","GET, POST, OPTIONS");h.set("Access-Control-Allow-Headers","Content-Type");return new Response(response.body,{status:response.status,headers:h})}
 const MAX_PLAYERS=20,MAX_VOICE=20
 const MAX_LEN=16384
+const PIANO_TRACKS=Object.freeze({'private-interstellar':159.87,'private-floating':69.59,'private-comptine':35.97})
 const allowedOrigin=(origin,env)=>origin==='https://hmhmsab89-lgtm.github.io'||(env.DEV_ORIGIN&&origin===env.DEV_ORIGIN)
 const text=(v,n)=>typeof v==='string'?v.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g,'').trim().slice(0,n):''
 const avatarChoice=v=>v==='female'?'female':v==='male'?'male':'auto'
@@ -40,6 +41,17 @@ export default {
 export class CampusRoom {
  constructor(ctx,env){this.ctx=ctx;this.env=env}
  sockets(){return this.ctx.getWebSockets()}
+ pianoState(now){
+  const states=[this.piano,...this.sockets().map(ws=>ws.deserializeAttachment()?.piano)].filter(Boolean)
+  const latest=states.sort((a,b)=>b.updatedAt-a.updatedAt)[0]
+  if(!latest)return null
+  return latest.track&&now>=latest.startAt+latest.duration*1000?{...latest,track:null}:latest
+ }
+ setPiano(state,now){
+  this.piano=state
+  for(const ws of this.sockets()){const p=ws.deserializeAttachment();if(p?.name){p.piano=state;ws.serializeAttachment(p)}}
+  this.broadcast({type:'piano',state,serverNow:now})
+ }
  peers(except){return this.sockets().filter(s=>s!==except).map(s=>s.deserializeAttachment()).filter(p=>p?.name)}
  send(ws,data){try{ws.send(JSON.stringify(data))}catch{}}
  broadcast(data,except){for(const ws of this.sockets())if(ws!==except&&ws.deserializeAttachment()?.name)this.send(ws,data)}
@@ -100,13 +112,20 @@ export class CampusRoom {
    if(m.type!=='join'||now-p.at>30000){ws.close(1008,'Join required');return}
    const name=text(m.name,24);if(!name){this.send(ws,{type:'error',message:'اختر اسماً صالحاً'});return}
    const occupied=new Set(this.peers(ws).map(v=>v.slot));p.slot=Array.from({length:MAX_PLAYERS},(_,i)=>i).find(i=>!occupied.has(i))??0
-   p.name=name;p.avatar=avatarChoice(m.avatar);ws.serializeAttachment(p)
-   this.send(ws,{type:'welcome',id:p.id,slot:p.slot,peers:this.peers(ws).map(publicPeer)})
+   p.name=name;p.avatar=avatarChoice(m.avatar);p.piano=this.pianoState(now);ws.serializeAttachment(p)
+   this.send(ws,{type:'welcome',id:p.id,slot:p.slot,peers:this.peers(ws).map(publicPeer),piano:p.piano,serverNow:now})
    this.broadcast({type:'peer',peer:publicPeer(p)},ws);return
   }
   if(now-p.rateAt>=1000){p.rateAt=now;p.rate=0}
   if(m.type==='signal'&&!p.voice)return
   if(m.type!=='signal'&&++p.rate>40){ws.serializeAttachment(p);return}
+  if(m.type==='piano'){
+   const current=this.pianoState(now)
+   if(current&&now-current.updatedAt<1200){this.send(ws,{type:'error',message:'انتظر قليلاً قبل تبديل المقطوعة'});return}
+   const track=m.track===null?null:typeof m.track==='string'&&Object.hasOwn(PIANO_TRACKS,m.track)?m.track:undefined
+   if(track===undefined){this.send(ws,{type:'error',message:'هذه المقطوعة غير متاحة للجميع'});return}
+   this.setPiano({track,startAt:track?now+1500:0,duration:track?PIANO_TRACKS[track]:0,updatedAt:now},now);return
+  }
   if(m.type==='move'){
    if(p.moveAt&&now-p.moveAt<150){ws.serializeAttachment(p);return}
    const pos=validPosition(m.pos);if(!pos)return
