@@ -13,3 +13,15 @@ assert.equal(new Set(rigs.map(r=>r.mesh.geometry)).size,12);assert.equal(scene.c
 const html=readFileSync(new URL('../index.html',import.meta.url),'utf8')
 for(const id of ['onlineEnterPublic','onlineSwitchPrivate','onlineSwitchPublic','onlinePrivateFields','offlineLaunch','onlineVoice','onlineModePublic'])assert.equal((html.match(new RegExp('id="'+id+'"','g'))||[]).length,1,id)
 console.log('PASS: 12 distinct generic student rigs, skeletal animation, cleanup, public/private controls')
+const {onlineAvatarYaw}=await import('../src/people.js')
+for(const yaw of [0,Math.PI/2,Math.PI,-Math.PI/2,.53,-2.3]){
+ const forward=new T.Vector3(0,0,1).applyAxisAngle(new T.Vector3(0,1,0),onlineAvatarYaw(yaw))
+ assert.ok(forward.distanceTo(new T.Vector3(Math.sin(yaw),0,-Math.cos(yaw)))<1e-10)
+}
+for(let n=0;n<12;n++){
+ const male=createOnlineStudent(n,'male'),female=createOnlineStudent(n,'female')
+ assert.ok([0,1,2,5,11,12,14].includes(male.style))
+ assert.ok([3,4,9,10,13].includes(female.style))
+ male.dispose();female.dispose()
+}
+console.log('PASS: avatar forward matches camera yaw in six directions and selected appearance')

@@ -1,15 +1,15 @@
 import * as T from 'three'
 import './multiplayer.css'
 import {createVoice} from './multiplayerVoice.js'
-import {createOnlineStudent} from './people.js'
+import {createOnlineStudent,onlineAvatarYaw} from './people.js'
 
 const el=id=>document.getElementById(id)
 const clean=(s,n)=>String(s??'').replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g,'').trim().slice(0,n)
 const validRoom=s=>/^\d{3}$/.test(s)
-function createAvatar(name,id){
+function createAvatar(name,id,avatar){
  const root=new T.Group()
  let hash=0;for(const c of id)hash=(hash*31+c.charCodeAt(0))|0
- const student=createOnlineStudent(hash)
+ const student=createOnlineStudent(hash,avatar)
  root.add(student.mesh)
  const canvas=document.createElement('canvas');canvas.width=512;canvas.height=112
  const ctx=canvas.getContext('2d');ctx.fillStyle='#142c3a';ctx.beginPath();ctx.roundRect(3,3,506,106,18);ctx.fill();ctx.strokeStyle='#80eadc';ctx.lineWidth=5;ctx.stroke();ctx.font='bold 39px Vazirmatn, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#f7fffc';ctx.fillText(name,256,58,470)
@@ -21,7 +21,7 @@ function releaseAvatar(a){a.root.removeFromParent();a.texture.dispose();a.label.
 
 export function createMultiplayer({show,close,notice,getState,onJoin}){
  const peers=new Map(),avatars=new Map(),blocked=new Set()
- let ws=null,id=null,room='',nickname='',joined=false,requested=false,attempt=0,retry=null,watchdog=null,endpoint='',lastPos='',unread=0,roomToken='',roomKind='public',mode='public',busy=false,spawned=false,autoStarted=false,joinEpoch=0
+ let ws=null,id=null,room='',nickname='',joined=false,requested=false,attempt=0,retry=null,watchdog=null,endpoint='',lastPos='',unread=0,roomToken='',roomKind='public',mode='public',busy=false,spawned=false,autoStarted=false,joinEpoch=0,avatarChoice='male'
  let voiceConfirmed=false,voicePending=false
  const report=m=>{el('onlineStatus').textContent=m}
  const voice=createVoice({send,peers:()=>new Map([...peers].filter(([i])=>!blocked.has(i))),self:()=>id,report})
@@ -82,7 +82,7 @@ export function createMultiplayer({show,close,notice,getState,onJoin}){
  function removePeer(peerId){peers.delete(peerId);voice.drop(peerId);if(avatars.has(peerId)){releaseAvatar(avatars.get(peerId));avatars.delete(peerId)}roster()}
  function process(m){
    if(!m||typeof m!=='object')return
-   if(m.type==='hello'){send({type:'join',name:nickname});return}
+   if(m.type==='hello'){send({type:'join',name:nickname,avatar:avatarChoice});return}
    if(m.type==='welcome'){
     clearTimeout(watchdog);clearPeers();id=m.id;for(const p of m.peers||[])if(p.id!==id)peers.set(p.id,p)
     joined=true;requested=true;attempt=0;lastPos='';el('onlineRoomCode').textContent=room;el('onlineRoomKind').textContent=roomKind==='public'?'الساحة العامة':'الغرفة الخاصة';el('onlineRoomCode').hidden=roomKind==='public';roster();report('متصل الآن · المايك مكتوم افتراضياً')
@@ -127,6 +127,14 @@ export function createMultiplayer({show,close,notice,getState,onJoin}){
   mode=value;el('onlineModePublic').setAttribute('aria-pressed',String(mode==='public'));el('onlineModePrivate').setAttribute('aria-pressed',String(mode==='private'))
   el('onlinePrivateFields').hidden=mode!=='private';el('onlineEnterPublic').hidden=mode!=='public'
  }
+ function selectAvatar(value){
+  avatarChoice=value==='female'?'female':'male'
+  el('launchAvatar').value=avatarChoice;el('onlineAvatar').value=avatarChoice
+  try{localStorage.setItem('campusAvatarChoice',avatarChoice)}catch{}
+ }
+ try{selectAvatar(localStorage.getItem('campusAvatarChoice'))}catch{selectAvatar('male')}
+ el('launchAvatar').onchange=e=>selectAvatar(e.target.value)
+ el('onlineAvatar').onchange=e=>selectAvatar(e.target.value)
  function applyNickname(){
   nickname=clean(el('onlineName').value,24)||'زائر '+String(crypto.getRandomValues(new Uint16Array(1))[0]%10000).padStart(4,'0')
   el('onlineName').value=nickname
@@ -197,13 +205,13 @@ export function createMultiplayer({show,close,notice,getState,onJoin}){
   for(const [peerId,p] of peers){
    if(!p.pos||p.pos.zone!==zone){const a=avatars.get(peerId);if(a)a.root.visible=false;continue}
    let a=avatars.get(peerId)
-   if(!a){a=createAvatar(p.name,p.id);a.root.position.set(p.pos.x,p.pos.y,p.pos.z);avatars.set(peerId,a)}
+   if(!a){a=createAvatar(p.name,p.id,p.avatar);a.root.position.set(p.pos.x,p.pos.y,p.pos.z);avatars.set(peerId,a)}
    if(a.root.parent!==world)world.add(a.root)
    a.root.visible=true
    const prev=a.root.position,dist=Math.hypot(prev.x-p.pos.x,prev.z-p.pos.z)
    if(dist>5||Math.abs(prev.y-p.pos.y)>3)prev.set(p.pos.x,p.pos.y,p.pos.z)
    else prev.lerp(new T.Vector3(p.pos.x,p.pos.y,p.pos.z),1-Math.exp(-10*dt))
-   a.root.rotation.y=-p.pos.yaw
+   a.root.rotation.y=onlineAvatarYaw(p.pos.yaw)
    a.student.update(dt,Math.min(3,dist*10))
   }
  }

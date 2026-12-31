@@ -672,8 +672,9 @@ function buildStudent(style, material) {
 }
 
 // Reuse generic university student rigs for online avatars; no named NPC likenesses.
-export function createOnlineStudent(styleIndex){
- const styles=[0,1,2,3,4,5,9,10,11,12,13,14]
+export function onlineAvatarYaw(yaw){return Math.PI-yaw}
+export function createOnlineStudent(styleIndex,avatar='auto'){
+ const styles=avatar==='male'?[0,1,2,5,11,12,14]:avatar==='female'?[3,4,9,10,13]:[0,1,2,3,4,5,9,10,11,12,13,14]
  const style=styles[Math.abs(styleIndex)%styles.length],person=buildStudent(style,characterMaterial())
  const {mesh,hip,chest,head,limbs}=person
  mesh.castShadow=false
@@ -691,7 +692,7 @@ export function createOnlineStudent(styleIndex){
    upper.rotation.x=-.31*swing;upper.rotation.z=.04*s;arm.rotation.x=-.12-.15*Math.max(0,-swing)
   }
  }
- return {mesh,update,dispose(){mesh.skeleton.dispose();mesh.removeFromParent()}}
+ return {mesh,style,update,dispose(){mesh.skeleton.dispose();mesh.removeFromParent()}}
 }
 
 // Original Rody likeness uses the game's own procedural rig and atlas; no portrait is stored.

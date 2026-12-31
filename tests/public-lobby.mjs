@@ -22,9 +22,9 @@ source=source.replace("import './multiplayer.css'","").replace("from 'three'", "
 const {createMultiplayer}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'))
 const client=createMultiplayer({show(){},close(){},notice(){},getState(){return null},onJoin(){}})
 try{
- client.autoPublic();await new Promise(r=>setTimeout(r,0))
+ document.getElementById('launchAvatar').onchange({target:{value:'female'}});client.autoPublic();await new Promise(r=>setTimeout(r,0))
  const ws=WS.instances[0];assert.equal(ws.url,'wss://test.example/room/public')
- ws.receive({type:'hello'});assert.equal(ws.sent[0].type,'join');assert.match(ws.sent[0].name,/^زائر \d{4}$/)
+ ws.receive({type:'hello'});assert.equal(ws.sent[0].type,'join');assert.equal(ws.sent[0].avatar,'female');assert.match(ws.sent[0].name,/^زائر \d{4}$/)
  ws.receive({type:'welcome',id:'test-id',slot:0,peers:[]})
  assert.equal(client.connected,true);assert.equal(micRequests,0)
  assert.equal(document.getElementById('onlineCopy').hidden,true)
