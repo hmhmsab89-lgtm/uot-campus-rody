@@ -46,13 +46,13 @@ function audience(scene){
   }
 }
 const record='uot.campus.break.v1'
-export function createClub({scene,blocks,solid,sound,player,notice,show,close,refresh}){
+export function createClub({scene,blocks,solid,sound,player,notice,show,close,refresh,multiplayer=()=>null}){
   const guitar=createYousef(scene,yousef)
   const pianist=createRody(scene,solid)
   solid(yousef.x+.06,yousef.z-.04,.7,.67)
   const desk=createMurtadha(scene,murtadha,solid)
   const crowd=audience(scene)
-  let cats,position=null,arrived=false,clock=-1,performanceRequest=0
+  let cats,position=null,arrived=false,clock=-1,performanceRequest=0,shared=false,sharedState=null,sharedReady=false,sharedEpoch=0,receivedAt=0,serverAt=0
   const seen=new Set()
   let access=false,radar=false
   const save=()=>{
@@ -73,13 +73,24 @@ export function createClub({scene,blocks,solid,sound,player,notice,show,close,re
       radar=access&&state.radar===true
     }catch{}
   }
-  const playlist=createPianoPlaylist({sound,show,close,notice,onSelected(name){$('performanceName').textContent='رودي · '+name;start()},onStop(){stop();arrived=true;notice('تم إيقاف العزف')}})
+  const playlist=createPianoPlaylist({sound,show,close,notice,onSelected(name){$('performanceName').textContent='رودي · '+name;start()},onStop(){if(shared){multiplayer()?.playPiano(null);return}stop();arrived=true;notice('تم إيقاف العزف')},isShared:()=>shared,onSharedSelect:id=>multiplayer()?.playPiano(id)})
   function stop(){
     performanceRequest++;sound.silence()
     position=null;arrived=false;clock=-1
     $('musicCard').hidden=true
   }
+  function setShared(enabled,state,serverNow){
+    shared=enabled;sharedState=state?.track?state:null;sharedReady=false
+    const epoch=++sharedEpoch;stop()
+    receivedAt=performance.now();serverAt=Number.isFinite(serverNow)?serverNow:Date.now()
+    if(!enabled||!sharedState)return
+    playlist.sharedTrack(sharedState.track,()=>epoch===sharedEpoch).then(name=>{
+      if(epoch!==sharedEpoch||!name)return
+      sharedReady=true;$('performanceName').textContent='رودي · '+name
+    })
+  }
   function start(){
+    if(shared){playlist.open();return}
     if(!sound.hasPerformance){
       arrived=true;const request=++performanceRequest;playlist.ensureDefault().then(name=>{if(request===performanceRequest&&name&&distance(player,rody)<11.5){$('performanceName').textContent='رودي · '+name;start()}});return
     }
@@ -89,16 +100,23 @@ export function createClub({scene,blocks,solid,sound,player,notice,show,close,re
   }
   function update(t,dt,active,muted){
     const p=player,d=distance(p,rody)
-    if(active&&Math.min(d,distance(p,yousef))<5.15&&!arrived)start()
-    if(d>11.5&&arrived)stop()
+    if(shared){
+      const offset=sharedState?(serverAt+performance.now()-receivedAt-sharedState.startAt)/1000:-1
+      position=sharedReady&&offset>=0&&offset<sound.duration&&offset<sharedState.duration?offset:null
+      $('musicCard').hidden=position==null||d>11.5
+      if(position==null||d>11.5)sound.silence()
+    }else{
+      if(active&&Math.min(d,distance(p,yousef))<5.15&&!arrived)start()
+      if(d>11.5&&arrived)stop()
+    }
     if(position!=null){
-      position+=dt
+      if(!shared)position+=dt
       if(position>=sound.duration){
         stop();arrived=true
       }else{
         const pan=((rody.x-p.x)*Math.cos(p.yaw)+(rody.z-p.z)*Math.sin(p.yaw))/Math.max(d,1)
         const level=clamp((11.5-d)/8.8)
-        sound.concert(position,level*level,pan*.8)
+        if(!shared||d<=11.5)sound.concert(position,level*level,pan*.8,shared)
         const next=Math.floor(position)
         if(clock!==next){
           $('songTime').textContent=muted?'الصوت مكتوم':stamp(next)+' / '+stamp(sound.duration)
@@ -137,7 +155,7 @@ export function createClub({scene,blocks,solid,sound,player,notice,show,close,re
     stop();access=radar=false;seen.clear();terminal.reset()
     try{localStorage.removeItem(record)}catch{}
   }
-  return {load,update,nearby,use,stop,reset,aimRody:camera=>pianist.aim(camera),
+  return {load,update,nearby,use,stop,reset,setShared,aimRody:camera=>pianist.aim(camera),
     get extras(){return access||seen.size>0},
     get radarActive(){return radar},
     get dots(){return radar?cats.cats.filter(c=>!seen.has(c.id)):null},

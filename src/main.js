@@ -759,7 +759,7 @@ async function init(){
   });
   $('phoneOpen').onclick=()=>{if(ready&&!arcade.active&&!dialog&&!pranks.game.ending)phone.open()};
   multiplayer=createMultiplayer({
-    show:showPanel,close:closePanel,notice,
+    show:showPanel,close:closePanel,notice,onPiano:(enabled,state,serverNow)=>club.setShared(enabled,state,serverNow),
     getState(){if(!ready||!active||arcade?.active)return null;return {x:player.x,y:player.ground+player.jump,z:player.z,yaw:player.yaw,zone:floor??-1}},
     onJoin(slot){pranks.game.clear();pranks.game.equip(null);warp(0);const angle=slot*2.399963;const distance=slot?Math.min(.72,.16*Math.sqrt(slot)):0;player.x+=Math.cos(angle)*distance;player.z+=Math.sin(angle)*distance;eye(0,0);if(!active)play(false,false);notice('أنت متصل بالحرم الافتراضي · افتح أونلاين للشات')}
   })

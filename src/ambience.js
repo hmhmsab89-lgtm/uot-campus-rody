@@ -4,7 +4,7 @@ import catFile from './assets/cat.mp3?inline'
 // the same context as the campus soundscape, after the start gesture.
 export function createAmbience() {
   let ctx, master, noise, wind, road, tyres, water
-  let piano,meow,track,volume,pan,cry,performanceRevision=0
+  let piano,meow,track,volume,pan,cry,performanceRevision=0,trackOrigin=0
   async function decode(file){
     const data=await (await fetch(file)).arrayBuffer()
     return ctx.decodeAudioData(data)
@@ -19,14 +19,15 @@ export function createAmbience() {
     volume.gain.setTargetAtTime(0,ctx.currentTime,.022)
     old.stop(ctx.currentTime+.1);track=null
   }
-  function concert(offset,level,direction){
+  function concert(offset,level,direction,sync=false){
     if(!active()||!piano||offset==null||offset>=piano.duration){silence();return}
+    if(sync&&track&&Math.abs(ctx.currentTime-trackOrigin-offset)>.45)silence()
     if(!track){
       track=ctx.createBufferSource();track.buffer=piano
       pan=ctx.createStereoPanner();volume=ctx.createGain()
       volume.gain.value=0
       track.connect(volume).connect(pan).connect(master)
-      track.start(0,offset)
+      trackOrigin=ctx.currentTime-offset;track.start(0,offset)
     }
     volume.gain.setTargetAtTime(level*.9,ctx.currentTime,.068)
     pan.pan.setTargetAtTime(direction,ctx.currentTime,.06)

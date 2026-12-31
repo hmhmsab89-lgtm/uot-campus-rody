@@ -19,7 +19,7 @@ function createAvatar(name,id,avatar){
 }
 function releaseAvatar(a){a.root.removeFromParent();a.texture.dispose();a.label.material.dispose();a.student.dispose()}
 
-export function createMultiplayer({show,close,notice,getState,onJoin}){
+export function createMultiplayer({show,close,notice,getState,onJoin,onPiano=()=>{}}){
  const peers=new Map(),avatars=new Map(),blocked=new Set()
  let ws=null,id=null,room='',nickname='',joined=false,requested=false,attempt=0,retry=null,watchdog=null,endpoint='',lastPos='',unread=0,roomToken='',roomKind='public',mode='public',busy=false,spawned=false,autoStarted=false,joinEpoch=0,avatarChoice='male'
  let voiceConfirmed=false,voicePending=false
@@ -86,9 +86,10 @@ export function createMultiplayer({show,close,notice,getState,onJoin}){
    if(m.type==='welcome'){
     clearTimeout(watchdog);clearPeers();id=m.id;for(const p of m.peers||[])if(p.id!==id)peers.set(p.id,p)
     joined=true;requested=true;attempt=0;lastPos='';el('onlineRoomCode').textContent=room;el('onlineRoomKind').textContent=roomKind==='public'?'الساحة العامة':'الغرفة الخاصة';el('onlineRoomCode').hidden=roomKind==='public';roster();report('متصل الآن · المايك مكتوم افتراضياً')
-    if(!spawned){spawned=true;onJoin(Number.isInteger(m.slot)?m.slot:0)}return
+    if(!spawned){spawned=true;onJoin(Number.isInteger(m.slot)?m.slot:0)}onPiano(true,m.piano??null,m.serverNow);return
    }
    if(!joined)return
+   if(m.type==='piano'){onPiano(true,m.state,m.serverNow);return}
    if(m.type==='peer'){peers.set(m.peer.id,m.peer);roster();voice.sync()}
    if(m.type==='move'&&peers.has(m.id)){peers.get(m.id).pos=m.pos}
    if(m.type==='leave')removePeer(m.id)
@@ -110,7 +111,7 @@ export function createMultiplayer({show,close,notice,getState,onJoin}){
   socket.onmessage=e=>{if(ws!==socket)return;try{process(JSON.parse(e.data))}catch{report('وصل تحديث غير صالح')}}
   socket.onclose=()=>{
    if(ws!==socket)return
-   clearTimeout(watchdog);ws=null;joined=false;resetVoice();clearPeers();setStatus('idle')
+   clearTimeout(watchdog);ws=null;joined=false;onPiano(false,null);resetVoice();clearPeers();setStatus('idle')
    if(requested&&attempt<3){retry=setTimeout(connect,1000*2**attempt++);report('انقطع الاتصال. جاري إعادة المحاولة…')}
    else {requested=false;setStatus('idle');report('تعذّر الاتصال. تأكد من الرابط والإنترنت، أو أن الغرفة ليست ممتلئة.')}
   }
@@ -169,7 +170,7 @@ export function createMultiplayer({show,close,notice,getState,onJoin}){
    finally{busy=false;el('onlineConnect').disabled=false;el('onlineCreate').disabled=false}
  }
  function leave(){
-  joinEpoch++;requested=false;joined=false;spawned=false;clearTimeout(retry);clearTimeout(watchdog);voice.stop();voiceConfirmed=false;voicePending=false
+  joinEpoch++;requested=false;joined=false;spawned=false;onPiano(false,null);clearTimeout(retry);clearTimeout(watchdog);voice.stop();voiceConfirmed=false;voicePending=false
   if(ws){const old=ws;ws=null;old.close(1000,'Leave')}
   clearPeers();lastPos='';unread=0;setStatus('idle');report('خرجت من الغرفة. تم إيقاف المايك.')
  }
@@ -216,5 +217,5 @@ export function createMultiplayer({show,close,notice,getState,onJoin}){
   }
  }
  setStatus('idle')
- return {open,leave,frame,autoPublic,resetAuto(){autoStarted=false},get connected(){return joined},destroy(){clearInterval(timer);leave()}}
+ return {open,leave,frame,autoPublic,playPiano(track){return joined&&send({type:'piano',track})},resetAuto(){autoStarted=false},get connected(){return joined},destroy(){clearInterval(timer);leave()}}
 }
