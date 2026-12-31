@@ -1,6 +1,13 @@
-// Ephemeral private-room relay. No GPS, audio recordings, identity database,
-// public room directory or server-side storage of messages.
-const ROOM=/^[A-Z0-9]{8,12}$/
+// Social game rooms: no GPS, account database, recordings or message storage.
+// Directory stores only room metadata and opaque connection capabilities.
+const ROOM=/^(?:[A-Z0-9]{8,12}|[a-f0-9]{32})$/
+const CODE=/^\d{3}$/
+const ROOM_TTL=6*60*60*1000
+const CAP=100
+const json=(data,status=200)=>Response.json(data,{status,headers:{"Cache-Control":"no-store"}})
+const secret=()=>crypto.randomUUID().replaceAll("-","")
+export async function passwordHash(salt,password){return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(salt+"|"+password))),x=>x.toString(16).padStart(2,"0")).join("")}
+const cors=(response,origin)=>{const h=new Headers(response.headers);h.set("Access-Control-Allow-Origin",origin);h.set("Vary","Origin");h.set("Access-Control-Allow-Methods","GET, POST, OPTIONS");h.set("Access-Control-Allow-Headers","Content-Type");return new Response(response.body,{status:response.status,headers:h})}
 const MAX_PLAYERS=20,MAX_VOICE=6
 const MAX_LEN=16384
 const allowedOrigin=(origin,env)=>origin==='https://hmhmsab89-lgtm.github.io'||(env.DEV_ORIGIN&&origin===env.DEV_ORIGIN)
@@ -16,7 +23,14 @@ export default {
  async fetch(request,env){
   const url=new URL(request.url)
   if(url.pathname==='/health')return new Response('ok',{headers:{'content-type':'text/plain'}})
-  const room=url.pathname.match(/^\/room\/([A-Z0-9]{8,12})$/)?.[1]
+  if(['/rooms','/rooms/create','/rooms/join'].includes(url.pathname)){
+   const origin=request.headers.get('Origin')
+   if(!allowedOrigin(origin,env))return new Response('Forbidden',{status:403})
+   if(request.method==='OPTIONS')return cors(new Response(null,{status:204}),origin)
+   if((url.pathname==='/rooms'&&request.method!=='GET')||(url.pathname!=='/rooms'&&request.method!=='POST'))return cors(json({error:'method'},405),origin)
+   return cors(await env.ROOMS.get(env.ROOMS.idFromName('directory-v2')).fetch(request),origin)
+  }
+  const room=url.pathname.match(/^\/room\/([A-Za-z0-9]+)$/)?.[1]
   if(!room||!ROOM.test(room)||request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return new Response('Not found',{status:404})
   if(!allowedOrigin(request.headers.get('Origin'),env))return new Response('Forbidden',{status:403})
   return env.ROOMS.get(env.ROOMS.idFromName(room)).fetch(request)
@@ -28,7 +42,46 @@ export class CampusRoom {
  peers(except){return this.sockets().filter(s=>s!==except).map(s=>s.deserializeAttachment()).filter(p=>p?.name)}
  send(ws,data){try{ws.send(JSON.stringify(data))}catch{}}
  broadcast(data,except){for(const ws of this.sockets())if(ws!==except&&ws.deserializeAttachment()?.name)this.send(ws,data)}
+ async directory(request){
+   const path=new URL(request.url).pathname,now=Date.now()
+   let payload={}
+   if(request.method==='POST'){
+    try{const body=await request.text();if(body.length>1024)return json({error:'طلب غير صالح'},400);payload=JSON.parse(body)}catch{return json({error:'طلب غير صالح'},400)}
+    if(!payload||typeof payload!=='object')return json({error:'طلب غير صالح'},400)
+   }
+   return this.ctx.storage.transaction(async txn=>{
+    let rooms=(await txn.get('directory'))||{}
+    for(const [code,r] of Object.entries(rooms))if(r.expires<=now)delete rooms[code]
+    if(path==='/rooms')return json({rooms:Object.values(rooms).filter(r=>r.visibility==='public').map(r=>({code:r.code,title:r.title})).sort((a,b)=>a.code.localeCompare(b.code))})
+    if(path==='/rooms/create'){
+     const visibility=payload.visibility==='public'?'public':'private'
+     const password=visibility==='private'&&typeof payload.password==='string'?payload.password:''
+     if(password&&(password.length<6||password.length>64))return json({error:'كلمة المرور من 6 إلى 64 حرفاً'},400)
+     if(Object.keys(rooms).length>=CAP)return json({error:'الغرف ممتلئة حالياً. حاول لاحقاً.'},429)
+     const codes=Array.from({length:1000},(_,i)=>String(i).padStart(3,'0')).filter(c=>!rooms[c])
+     const code=codes[crypto.getRandomValues(new Uint32Array(1))[0]%codes.length]
+     const token=secret(),salt=secret()
+     const r={code,visibility,title:text(payload.title,32)||'غرفة '+code,token,salt,hash:password?await passwordHash(salt,password):'',expires:now+ROOM_TTL,failures:0,blockedUntil:0}
+     rooms[code]=r;await txn.put('directory',rooms)
+     return json({code,token,visibility,title:r.title})
+    }
+    if(path==='/rooms/join'){
+     const code=typeof payload.code==='string'?payload.code:'',r=rooms[code]
+     if(!CODE.test(code)||!r)return json({error:'الغرفة غير موجودة أو انتهت صلاحيتها'},404)
+     if(r.blockedUntil>now)return json({error:'محاولات كثيرة. انتظر قليلاً.'},429)
+     const password=typeof payload.password==='string'&&payload.password.length<=64?payload.password:''
+     if(r.hash&&await passwordHash(r.salt,password)!==r.hash){
+      r.failures=(r.failures||0)+1;if(r.failures>=5){r.blockedUntil=now+60000;r.failures=0}
+      await txn.put('directory',rooms);return json({error:'كلمة المرور غير صحيحة'},403)
+     }
+     r.failures=0;r.expires=now+ROOM_TTL;await txn.put('directory',rooms)
+     return json({code,token:r.token,visibility:r.visibility,title:r.title})
+    }
+    return json({error:'Not found'},404)
+   })
+ }
  async fetch(request){
+   if(new URL(request.url).pathname.startsWith('/rooms'))return this.directory(request)
    if(this.sockets().length>=MAX_PLAYERS)return new Response('Room full',{status:429})
    const pair=new WebSocketPair(),[client,server]=Object.values(pair)
    this.ctx.acceptWebSocket(server)

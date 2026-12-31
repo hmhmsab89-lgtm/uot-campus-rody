@@ -1,6 +1,6 @@
-# UOT Campus — Rody | Private social rooms
+# UOT Campus — Rody | Public and private social rooms
 
-This module adds an optional **nonviolent virtual campus** social mode to the existing GitHub Pages site. Single-player remains unchanged. No physical GPS, maps, student identities, presence history or microphone recordings are collected. The room shares only virtual poses, nicknames and live chat with consenting participants who know the random room code. Chat is ephemeral. Avatars use stylized models, not photos.
+This module adds an optional **nonviolent virtual campus** social mode to the existing GitHub Pages site. Single-player remains unchanged. No physical GPS, maps, student identities, presence history or microphone recordings are collected. The room shares only virtual poses, nicknames and live chat with consenting participants who join the same room. Chat is ephemeral. Public rooms appear in a directory; unlisted private rooms use a three-digit code and optional room password (at least six characters). A code alone is not secure. The directory allocates unique codes and opaque per-room connection capabilities; rooms expire after six hours without a new join. It stores only room metadata, password hashes and connection capabilities, not player names or chat. Existing long-code clients still work. Avatars use stylized models, not photos.
 
 ## Deploy (Cloudflare Workers Free)
 
