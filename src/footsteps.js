@@ -1,7 +1,7 @@
 // Original procedural shoe foley, generated once and reused. No music or
 // external audio assets. Heel, sole compression, toe-off, and surface texture.
 const SAMPLE_RATE=32000,TAU=2*Math.PI,clamp=(n,a,b)=>Math.max(a,Math.min(b,n))
-export const DEFAULT_FOOTSTEP_VOLUME=.25
+export const DEFAULT_FOOTSTEP_VOLUME=.18
 export const STEP_SURFACES=Object.freeze(['pavement','tile','grass','carpet','court'])
 const profile={
  pavement:{body:.78,click:.15,scuff:.075,lo:75,hi:1550,decay:.040,tail:0,duration:.25},

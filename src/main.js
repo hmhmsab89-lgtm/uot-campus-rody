@@ -548,7 +548,7 @@ const optionsKey='uot.campus.controls.v2'
 function saveOptions(){
   try{
     localStorage.setItem(optionsKey,JSON.stringify({quality,muted,headBob,showFPS:!$('fps').hidden,
-      sense:$('sense').value,vertical:$('vertical').value,fov:$('fov').value,footstepVolume:$('footstepVolume').value}))
+      sense:$('sense').value,vertical:$('vertical').value,fov:$('fov').value}))
   }catch{}
 }
 function readOptions(){
@@ -558,11 +558,6 @@ function readOptions(){
   muted=!!options.muted;headBob=options.headBob!==false
   $('volume').classList.toggle('muted',muted)
   $('soundSetting').checked=!muted;$('bob').checked=headBob
-  const stepSlider=$('footstepVolume')
-  if(options.footstepVolume!=null&&Number.isFinite(Number(options.footstepVolume)))stepSlider.value=clamp(Number(options.footstepVolume),0,100)
-  const applyStepVolume=()=>{sound.setFootstepVolume(Number(stepSlider.value)/100);stepSlider.nextElementSibling.value=stepSlider.value+'%'}
-  stepSlider.oninput=()=>{applyStepVolume();saveOptions()}
-  applyStepVolume()
   $('showFPS').checked=!!options.showFPS;$('fps').hidden=!options.showFPS
   const read=()=>{
     horizontalGain=Number($('sense').value)/100;verticalGain=Number($('vertical').value)/100
