@@ -20,6 +20,8 @@ import {gate,sideGate,campusBounds,playerRadius,inCafe,onLane,rody} from './layo
 import {createClub} from './club.js'
 import {createPranks} from './pranks.js'
 import {createDucks} from './ducks.js'
+import {createFootballDoor,createFootballArena} from './footballArena.js'
+import {FOOTBALL} from '../multiplayer/football-rules.mjs'
 import {studentNear} from './secrets.js'
 import {campusPrompt,teaObjective,talk} from './campusLife.js'
 import {bakeCourtyard,skyDome} from './daylight.js'
@@ -74,10 +76,12 @@ const dot=new T.Vector3()
 let fallbackTip=false,renderOnce=true,lockedAt=-1000,ignoreDriveUnlockUntil=0
 const approach=(a,b,s,dt)=>a+(b-a)*(1-Math.exp(-s*dt))
 const advance=(a,b,s)=>a+clamp(b-a,-s,s)
+let football,footballDoor,footballReturn=null,footballEntering=false
 let onlineDucks,onlineDuckMode=false
 let club,pranks,floor=null,inside,materials,view,goal,heldPosition,touring=false,registration
 function indoor(){return floor!==null}
 function spawn(which){
+  if(football?.active)exitFootball(false)
   releasePianoSeat();club?.stop();pranks?.game.clear()
   floor=null
   const [x,z,yaw,pitch]=spawnPoints[which]
@@ -88,6 +92,7 @@ function spawn(which){
   if(ready)objective()
 }
 function warp(f){
+  if(football?.active)exitFootball(false)
   releasePianoSeat();club.stop();pranks?.game.clear()
   setupInside()
   floor=f
@@ -152,7 +157,8 @@ function moveBetweenZones(lastX){
   objective()
 }
 function interaction(){
-  if(!active)return
+  if(!active||football?.active)return
+  if(!indoor()&&footballDoor?.near(player))return {kind:'football',label:'⚽ افتح باب الملعب'}
   if(!indoor())return campusPrompt(player,registration)||studentNear(player)||club.nearby()
   const r=roomAt(player,floor)
   if(!r)return
@@ -165,6 +171,7 @@ function use(){
   if(dialog||pranks.game.ending)return
   const action=interaction()
   if(!action)return
+  if(action.kind==='football')return enterFootball()
   if(['cat','guitar','deskTech','pianist'].includes(action.kind))return club.use(action)
   if(action.student)return pranks.chat(action.student)
   if(action.kind){
@@ -347,7 +354,7 @@ function walk(dt){
 }
 let lastHead=NaN,lastMap=0,lastYaw=NaN,routeX=Infinity,routeZ=Infinity,routeGoal,route=[],metresText=''
 function socialContext(){
- if(!active||dialog||pianoSeated||pranks?.game.ending)return {artist:false,peer:null}
+ if(!active||football?.active||dialog||pianoSeated||pranks?.game.ending)return {artist:false,peer:null}
  return {artist:!indoor()&&club.nearMusician(),peer:multiplayer?.nearbyPeer()||null}
 }
 function onlineDuckAction(){
@@ -454,6 +461,25 @@ async function lockMouse(){
   finally{if(epoch===lockEpoch){lockPending=false;if(document.pointerLockElement!==game)fallbackTip=true}}
   if(epoch!==lockEpoch||touchMode||dialog){if(!arcade?.active&&document.pointerLockElement===game)releaseWalkLock()}
 }
+function enterFootball(){
+  if(football?.active||footballEntering||!footballDoor?.near(player)||indoor()||dialog)return
+  if(!multiplayer?.connected){notice('اتصل بالأونلاين حتى تدخل الملعب');return}
+  footballEntering=true;footballDoor.open();notice('⚽ تفضّل إلى ملعب الأونلاين')
+  const save={...player}
+  setTimeout(()=>{
+    footballEntering=false;footballDoor.close()
+    if(!active||dialog||!multiplayer?.connected||!footballDoor.near(player))return
+    releasePianoSeat();club.stop();pranks.game.clear();pranks.game.equip(null);onlineDuckMode=false
+    footballReturn=save;clearKeys();football.enter();$('use').hidden=true;$('socialActions').hidden=true;$('onlineDuckPaint').hidden=true
+    football.walk(0,key,0,0,0,horizontalGain);renderOnce=true
+  },390)
+}
+function exitFootball(relock=true){
+ if(!football?.active)return
+ football.leave();clearKeys();if(footballReturn)Object.assign(player,footballReturn);footballReturn=null
+ if(camera)eye(0,0);renderOnce=true
+ if(relock)notice('رجعت إلى ساحة الجامعة')
+}
 function setPianoSeat(holder,self){
   club.setSeat(holder,self)
   if(self&&!pianoSeated){
@@ -477,6 +503,7 @@ function clearKeys(){
   safeRelease(game,aim);safeRelease($('stick'),stick);$('stick').firstElementChild.style.transform=''
 }
 function showPanel(id){
+  if(football?.active&&!['menu','onlinePanel'].includes(id)){exitFootball(false)}
   clearKeys();firstPersonGestures?.clear();$('socialActions').hidden=true;$('onlineDuckPaint').hidden=true;if(dialog)$(dialog).hidden=true
   dialog=id;$(id).hidden=false;sound.mute(true);sampleStart=frames=0
   releaseWalkLock()
@@ -627,7 +654,7 @@ function inputs(){
       e.preventDefault();notePointer(e);if(!active)play(false);
       if(lookDrag.begin(e.pointerId,e.clientX,e.clientY,{replace:e.isPrimary===true}))safeCapture(game,e.pointerId);return
     }
-    if(e.pointerType==='mouse'&&e.button===0&&document.pointerLockElement===game&&active){if(!multiplayer?.connected)pranks.game.fire();return}
+    if(e.pointerType==='mouse'&&e.button===0&&document.pointerLockElement===game&&active){if(football?.active){football.kick('shoot');return}if(!multiplayer?.connected)pranks.game.fire();return}
     if(!active||!document.pointerLockElement)play(!touchMode)
   },{passive:false})
   // Listen at window level too: Android can lose capture when another finger lands
@@ -647,6 +674,7 @@ function inputs(){
     const c=e.code,editable=!!e.target?.closest?.('input,textarea,select,[contenteditable=true]')
     if(editable&&c!=='Escape')return
     const trigger=id=>{e.preventDefault();return clickShortcut(document,id)}
+    if(!dialog&&active&&football?.active){if(c==='KeyT'||c==='KeyC'){e.preventDefault();if(!e.repeat)football.kick(c==='KeyT'?'shoot':'pass');return}if(['KeyN','KeyL','KeyB','KeyM','KeyK','KeyY','KeyX','KeyZ'].includes(c))return}
     if(dialog==='droneFlight'){if(c==='Escape'){e.preventDefault();markerFlight?.close()}return}
     if(dialog==='livePianoPanel'){if(c==='Escape'){e.preventDefault();closePanel(false)}else if(!e.repeat&&instrumentShortcutButtons[c])trigger(instrumentShortcutButtons[c]);return}
     if(dialog==='onlinePanel'){
@@ -727,6 +755,15 @@ function tick(now){
   requestAnimationFrame(tick)
   if(arcade?.active){arcade.frame(dt);return}
   if(dialog==='droneFlight'){if(renderOnce){markerFlight?.invalidate();renderOnce=false}markerFlight?.frame(dt);return}
+  if(football?.active){
+    if(!multiplayer?.connected){exitFootball(false)}
+    else{
+      football.frame(dt,now)
+      if(!dialog)football.walk(dt,key,stickX,stickZ,edgeTurn,horizontalGain)
+      if(!dialog||renderOnce){if(camera.parent!==football.scene)football.scene.add(camera);multiplayer.frame(dt,football.scene,FOOTBALL.zone,football.teams);renderer.render(football.scene,camera);renderOnce=false}
+      return
+    }
+  }
   if(dialog&&!renderOnce)return
   if(!dialog){
     performanceSample(now)
@@ -780,6 +817,7 @@ async function init(){
   building=college(scene,solid,m)
   club=createClub({scene,blocks,solid,sound,player,notice,show:showPanel,close:()=>closePanel(),refresh:objective,multiplayer:()=>multiplayer,canHear:()=>!indoor(),openInstrument:openLiveInstrument})
   animateSite=site(scene,solid,m)
+  footballDoor=createFootballDoor(scene)
   bakeCourtyard(scene,blocks)
   traffic=buildStreet(scene,solid)
   club.load()
@@ -837,9 +875,10 @@ async function init(){
    capture(){const world=indoor()?inside.scene:scene;if(camera.parent!==world)world.add(camera);if(!indoor())traffic.prepare(camera);renderer.render(world,camera);const c=document.createElement('canvas'),w=game.width,h=game.height;const scale=Math.min(1,1200/Math.max(w,h));c.width=Math.max(1,Math.round(w*scale));c.height=Math.max(1,Math.round(h*scale));c.getContext('2d').drawImage(game,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.87)}
   });
   $('phoneOpen').onclick=()=>{if(ready&&!arcade?.active&&!dialog&&!pranks.game.ending)phone.open()};
+  football=createFootballArena({player,camera,send:payload=>multiplayer?.sendFootball(payload),notice,onExit:()=>exitFootball(),selfId:()=>multiplayer?.selfId})
   multiplayer=createMultiplayer({
-    show:showPanel,close:closePanel,notice,onPiano:(enabled,state,serverNow)=>club.setShared(enabled,state,serverNow),onSeat:setPianoSeat,onPianoNote:(note,on,velocity)=>club.hearNote(note,on,velocity),onGesture:(kind,name,toMe)=>{if(kind==='clap')sound.clap();else if(toMe)notice(name+' يحيّيك 👋')},
-    getState(){if(!ready||!active||arcade?.active)return null;return {x:player.x,y:player.ground+player.jump,z:player.z,yaw:player.yaw,zone:floor??-1}},
+    show:showPanel,close:closePanel,notice,onFootball:m=>football.receive(m),onPiano:(enabled,state,serverNow)=>club.setShared(enabled,state,serverNow),onSeat:setPianoSeat,onPianoNote:(note,on,velocity)=>club.hearNote(note,on,velocity),onGesture:(kind,name,toMe)=>{if(kind==='clap')sound.clap();else if(toMe)notice(name+' يحيّيك 👋')},
+    getState(){if(!ready||!active||arcade?.active)return null;return {x:player.x,y:player.ground+player.jump,z:player.z,yaw:player.yaw,zone:football?.active?FOOTBALL.zone:floor??-1}},
     onJoin(slot){onlineDuckMode=false;onlineDucks.reset();pranks.game.clear();pranks.game.equip(null);warp(0);const angle=slot*2.399963;const distance=slot?Math.min(.72,.16*Math.sqrt(slot)):0;player.x+=Math.cos(angle)*distance;player.z+=Math.sin(angle)*distance;eye(0,0);if(!active)play(false,false);notice('أنت متصل بالحرم الافتراضي · افتح أونلاين للشات')}
   })
   firstPersonGestures=createFirstPersonGestures(camera)

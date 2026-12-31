@@ -18,9 +18,9 @@ function createAvatar(name,id,avatar){
  const label=new T.Sprite(new T.SpriteMaterial({map:texture,depthTest:true,transparent:true}));label.position.y=1.99;label.scale.set(1.52,.33,1);root.add(label)
  return {root,student,label,texture}
 }
-function releaseAvatar(a){a.root.removeFromParent();a.texture.dispose();a.label.material.dispose();a.student.dispose()}
+function releaseAvatar(a){a.root.removeFromParent();a.texture.dispose();a.label.material.dispose();a.student.dispose();if(a.teamDisc){a.teamDisc.geometry.dispose();a.teamDisc.material.dispose()}}
 
-export function createMultiplayer({show,close,notice,getState,onJoin,onPiano=()=>{},onSeat=()=>{},onPianoNote=()=>{},onGesture=()=>{}}){
+export function createMultiplayer({show,close,notice,getState,onJoin,onPiano=()=>{},onSeat=()=>{},onPianoNote=()=>{},onGesture=()=>{},onFootball=()=>{}}){
  const peers=new Map(),avatars=new Map(),blocked=new Set()
  let ws=null,id=null,room='',nickname='',joined=false,requested=false,attempt=0,retry=null,watchdog=null,endpoint='',lastPos='',unread=0,roomToken='',roomKind='public',mode='public',busy=false,spawned=false,autoStarted=false,joinEpoch=0,avatarChoice='male'
  let voiceConfirmed=false,voicePending=false,seat=null
@@ -91,6 +91,7 @@ export function createMultiplayer({show,close,notice,getState,onJoin,onPiano=()=
     if(!spawned){spawned=true;onJoin(Number.isInteger(m.slot)?m.slot:0)}onPiano(true,m.piano??null,m.serverNow);applySeat(m.seat);return
    }
    if(!joined)return
+   if(m.type==='football'){onFootball(m);return}
    if(m.type==='gesture'&&validEmote(m.kind)){
     const p=peers.get(m.id)
     if(p&&!blocked.has(m.id)){p.gesture={kind:m.kind,start:performance.now()};const state=getState()
@@ -214,13 +215,17 @@ export function createMultiplayer({show,close,notice,getState,onJoin,onPiano=()=
    const pos={x:Math.round(state.x*20)/20,y:Math.round(state.y*20)/20,z:Math.round(state.z*20)/20,yaw:Math.round(state.yaw*20)/20,zone:state.zone}
    const s=JSON.stringify(pos);if(s!==lastPos){if(send({type:'move',pos})){lastPos=s}}
  },200)
- function frame(dt,world,zone){
+ function frame(dt,world,zone,teams=null){
   for(const [peerId,p] of peers){
    if(seat?.id===peerId||!p.pos||p.pos.zone!==zone){const a=avatars.get(peerId);if(a)a.root.visible=false;continue}
    let a=avatars.get(peerId)
    if(!a){a=createAvatar(p.name,p.id,p.avatar);a.root.position.set(p.pos.x,p.pos.y,p.pos.z);avatars.set(peerId,a)}
    if(a.root.parent!==world)world.add(a.root)
    a.root.visible=true
+   if(teams){
+    if(!a.teamDisc){a.teamDisc=new T.Mesh(new T.RingGeometry(.30,.39,24),new T.MeshBasicMaterial({color:0xffffff,side:T.DoubleSide}));a.teamDisc.rotation.x=-Math.PI/2;a.teamDisc.position.y=.035;a.root.add(a.teamDisc)}
+    const team=teams.get(peerId);a.teamDisc.visible=team==='blue'||team==='red';if(a.teamDisc.visible)a.teamDisc.material.color.set(team==='blue'?0x4ea7ff:0xff626a)
+   }else if(a.teamDisc)a.teamDisc.visible=false
    const prev=a.root.position,dist=Math.hypot(prev.x-p.pos.x,prev.z-p.pos.z)
    if(dist>5||Math.abs(prev.y-p.pos.y)>3)prev.set(p.pos.x,p.pos.y,p.pos.z)
    else prev.lerp(new T.Vector3(p.pos.x,p.pos.y,p.pos.z),1-Math.exp(-10*dt))
@@ -231,7 +236,7 @@ export function createMultiplayer({show,close,notice,getState,onJoin,onPiano=()=
   }
  }
  setStatus('idle')
- return {open,leave,frame,autoPublic,
+ return {open,leave,frame,autoPublic,get selfId(){return id},sendFootball(payload){return joined&&['football-watch','football-team','football-kick','football-poll','football-restart'].includes(payload?.type)&&send(payload)},
   nearbyPeer(state=getState()){let best=null;for(const p of peers.values())if(!blocked.has(p.id)&&nearVirtual(state,p.pos)){const d=Math.hypot(state.x-p.pos.x,state.z-p.pos.z);if(!best||d<best.distance)best={id:p.id,name:p.name,distance:d}}return best},
   sendGesture(kind,target){return joined&&validEmote(kind)&&send({type:'gesture',kind,target})},requestSeat(occupy){return joined&&send({type:'seat',occupy})},get pianist(){return seat},get selfSeated(){return !!seat&&seat.id===id},playPiano(track){return joined&&send({type:'piano',track})},sendNote(note,on,velocity){return joined&&!!seat&&seat.id===id&&send({type:'piano-note',note,on,velocity})},resetAuto(){autoStarted=false},get connected(){return joined},destroy(){clearInterval(timer);leave()}}
 }
