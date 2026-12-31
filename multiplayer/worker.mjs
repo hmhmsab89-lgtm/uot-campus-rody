@@ -8,7 +8,7 @@ const json=(data,status=200)=>Response.json(data,{status,headers:{"Cache-Control
 const secret=()=>crypto.randomUUID().replaceAll("-","")
 export async function passwordHash(salt,password){return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(salt+"|"+password))),x=>x.toString(16).padStart(2,"0")).join("")}
 const cors=(response,origin)=>{const h=new Headers(response.headers);h.set("Access-Control-Allow-Origin",origin);h.set("Vary","Origin");h.set("Access-Control-Allow-Methods","GET, POST, OPTIONS");h.set("Access-Control-Allow-Headers","Content-Type");return new Response(response.body,{status:response.status,headers:h})}
-const MAX_PLAYERS=20,MAX_VOICE=6
+const MAX_PLAYERS=20,MAX_VOICE=20
 const MAX_LEN=16384
 const allowedOrigin=(origin,env)=>origin==='https://hmhmsab89-lgtm.github.io'||(env.DEV_ORIGIN&&origin===env.DEV_ORIGIN)
 const text=(v,n)=>typeof v==='string'?v.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g,'').trim().slice(0,n):''
@@ -104,7 +104,8 @@ export class CampusRoom {
    this.broadcast({type:'peer',peer:publicPeer(p)},ws);return
   }
   if(now-p.rateAt>=1000){p.rateAt=now;p.rate=0}
-  if(++p.rate>40){ws.serializeAttachment(p);return}
+  if(m.type==='signal'&&!p.voice)return
+  if(m.type!=='signal'&&++p.rate>40){ws.serializeAttachment(p);return}
   if(m.type==='move'){
    if(p.moveAt&&now-p.moveAt<150){ws.serializeAttachment(p);return}
    const pos=validPosition(m.pos);if(!pos)return
@@ -118,12 +119,13 @@ export class CampusRoom {
   if(m.type==='voice'){
    if(now-p.voiceAt<500)return
    const enable=m.enabled===true
-   if(enable&&!p.voice&&this.peers(ws).filter(x=>x.voice).length>=MAX_VOICE){this.send(ws,{type:'voice-denied',message:'الغرفة الصوتية ممتلئة (6 أشخاص)'});return}
+   if(enable&&!p.voice&&this.peers(ws).filter(x=>x.voice).length>=MAX_VOICE){this.send(ws,{type:'voice-denied',message:'الغرفة الصوتية ممتلئة (20 شخصاً)'});return}
    p.voice=enable;p.voiceAt=now;ws.serializeAttachment(p);this.broadcast({type:'voice',id:p.id,enabled:enable});return
   }
   if(m.type==='signal'&&p.voice){
    if(now-p.signalAt>1000){p.signalAt=now;p.signals=0}
-   if(++p.signals>24)return
+   if(++p.signals>160){ws.serializeAttachment(p);return}
+   ws.serializeAttachment(p)
    const target=this.sockets().find(s=>{const v=s.deserializeAttachment();return v?.id===m.to&&v.voice})
    const d=m.data
    if(target&&target!==ws&&d&&['offer','answer','ice'].includes(d.kind)&&JSON.stringify(d).length<12000){
