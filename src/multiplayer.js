@@ -88,7 +88,7 @@ export function createMultiplayer({show,close,notice,getState,onJoin,onPiano=()=
    if(m.type==='welcome'){
     clearTimeout(watchdog);clearPeers();id=m.id;for(const p of m.peers||[])if(p.id!==id)peers.set(p.id,p)
     joined=true;requested=true;attempt=0;lastPos='';el('onlineRoomCode').textContent=room;el('onlineRoomKind').textContent=roomKind==='public'?'الساحة العامة':'الغرفة الخاصة';el('onlineRoomCode').hidden=roomKind==='public';roster();report('متصل الآن · المايك مكتوم افتراضياً')
-    if(!spawned){spawned=true;onJoin(Number.isInteger(m.slot)?m.slot:0)}onPiano(true,m.piano??null,m.serverNow);applySeat(m.seat);return
+    if(!spawned){spawned=true;onJoin(Number.isInteger(m.slot)?m.slot:0)}onPiano(true,m.piano??null,m.serverNow);applySeat(m.seat);if(m.football)onFootball(m.football);return
    }
    if(!joined)return
    if(m.type==='football'){onFootball(m);return}
@@ -215,20 +215,21 @@ export function createMultiplayer({show,close,notice,getState,onJoin,onPiano=()=
    const pos={x:Math.round(state.x*20)/20,y:Math.round(state.y*20)/20,z:Math.round(state.z*20)/20,yaw:Math.round(state.yaw*20)/20,zone:state.zone}
    const s=JSON.stringify(pos);if(s!==lastPos){if(send({type:'move',pos})){lastPos=s}}
  },200)
- function frame(dt,world,zone,teams=null){
+ function frame(dt,world,zone,teams=null,sportView=null){
   for(const [peerId,p] of peers){
-   if(seat?.id===peerId||!p.pos||p.pos.zone!==zone){const a=avatars.get(peerId);if(a)a.root.visible=false;continue}
+   if(seat?.id===peerId||!p.pos||!(p.pos.zone===zone||sportView&&((zone===11&&p.pos.zone===-1)||(zone===-1&&p.pos.zone===11)))){const a=avatars.get(peerId);if(a)a.root.visible=false;continue}
+   const pos=p.pos.zone===11&&sportView?{...p.pos,x:p.pos.x+sportView.x,z:p.pos.z+sportView.z}:p.pos
    let a=avatars.get(peerId)
-   if(!a){a=createAvatar(p.name,p.id,p.avatar);a.root.position.set(p.pos.x,p.pos.y,p.pos.z);avatars.set(peerId,a)}
+   if(!a){a=createAvatar(p.name,p.id,p.avatar);a.root.position.set(pos.x,pos.y,pos.z);avatars.set(peerId,a)}
    if(a.root.parent!==world)world.add(a.root)
    a.root.visible=true
    if(teams){
     if(!a.teamDisc){a.teamDisc=new T.Mesh(new T.RingGeometry(.30,.39,24),new T.MeshBasicMaterial({color:0xffffff,side:T.DoubleSide}));a.teamDisc.rotation.x=-Math.PI/2;a.teamDisc.position.y=.035;a.root.add(a.teamDisc)}
     const team=teams.get(peerId);a.teamDisc.visible=team==='blue'||team==='red';if(a.teamDisc.visible)a.teamDisc.material.color.set(team==='blue'?0x4ea7ff:0xff626a)
    }else if(a.teamDisc)a.teamDisc.visible=false
-   const prev=a.root.position,dist=Math.hypot(prev.x-p.pos.x,prev.z-p.pos.z)
-   if(dist>5||Math.abs(prev.y-p.pos.y)>3)prev.set(p.pos.x,p.pos.y,p.pos.z)
-   else prev.lerp(new T.Vector3(p.pos.x,p.pos.y,p.pos.z),1-Math.exp(-10*dt))
+   const prev=a.root.position,dist=Math.hypot(prev.x-pos.x,prev.z-pos.z)
+   if(dist>5||Math.abs(prev.y-pos.y)>3)prev.set(pos.x,pos.y,pos.z)
+   else prev.lerp(new T.Vector3(pos.x,pos.y,pos.z),1-Math.exp(-10*dt))
    a.root.rotation.y=onlineAvatarYaw(p.pos.yaw)
    const g=p.gesture,progress=g?(performance.now()-g.start)/EMOTE_DURATION:1
    if(progress>=1&&g)delete p.gesture
@@ -236,7 +237,7 @@ export function createMultiplayer({show,close,notice,getState,onJoin,onPiano=()=
   }
  }
  setStatus('idle')
- return {open,leave,frame,autoPublic,get selfId(){return id},sendFootball(payload){return joined&&['football-watch','football-team','football-kick','football-poll','football-restart'].includes(payload?.type)&&send(payload)},
+ return {open,leave,frame,autoPublic,get selfId(){return id},sendFootball(payload){return joined&&['football-watch','football-team','football-poll','football-restart'].includes(payload?.type)&&send(payload)},
   nearbyPeer(state=getState()){let best=null;for(const p of peers.values())if(!blocked.has(p.id)&&nearVirtual(state,p.pos)){const d=Math.hypot(state.x-p.pos.x,state.z-p.pos.z);if(!best||d<best.distance)best={id:p.id,name:p.name,distance:d}}return best},
   sendGesture(kind,target){return joined&&validEmote(kind)&&send({type:'gesture',kind,target})},requestSeat(occupy){return joined&&send({type:'seat',occupy})},get pianist(){return seat},get selfSeated(){return !!seat&&seat.id===id},playPiano(track){return joined&&send({type:'piano',track})},sendNote(note,on,velocity){return joined&&!!seat&&seat.id===id&&send({type:'piano-note',note,on,velocity})},resetAuto(){autoStarted=false},get connected(){return joined},destroy(){clearInterval(timer);leave()}}
 }

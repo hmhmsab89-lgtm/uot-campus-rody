@@ -20,7 +20,7 @@ import {gate,sideGate,campusBounds,playerRadius,inCafe,onLane,rody} from './layo
 import {createClub} from './club.js'
 import {createPranks} from './pranks.js'
 import {createDucks} from './ducks.js'
-import {createFootballDoor,createFootballArena} from './footballArena.js'
+import {createFootballDoor,createFootballArena,SPORT_VIEW} from './footballArena.js'
 import {FOOTBALL} from '../multiplayer/football-rules.mjs'
 import {studentNear} from './secrets.js'
 import {campusPrompt,teaObjective,talk} from './campusLife.js'
@@ -654,7 +654,7 @@ function inputs(){
       e.preventDefault();notePointer(e);if(!active)play(false);
       if(lookDrag.begin(e.pointerId,e.clientX,e.clientY,{replace:e.isPrimary===true}))safeCapture(game,e.pointerId);return
     }
-    if(e.pointerType==='mouse'&&e.button===0&&document.pointerLockElement===game&&active){if(football?.active){football.kick('shoot');return}if(!multiplayer?.connected)pranks.game.fire();return}
+    if(e.pointerType==='mouse'&&e.button===0&&document.pointerLockElement===game&&active){if(football?.active)return;if(!multiplayer?.connected)pranks.game.fire();return}
     if(!active||!document.pointerLockElement)play(!touchMode)
   },{passive:false})
   // Listen at window level too: Android can lose capture when another finger lands
@@ -674,7 +674,7 @@ function inputs(){
     const c=e.code,editable=!!e.target?.closest?.('input,textarea,select,[contenteditable=true]')
     if(editable&&c!=='Escape')return
     const trigger=id=>{e.preventDefault();return clickShortcut(document,id)}
-    if(!dialog&&active&&football?.active){if(c==='KeyT'||c==='KeyC'){e.preventDefault();if(!e.repeat)football.kick(c==='KeyT'?'shoot':'pass');return}if(['KeyN','KeyL','KeyB','KeyM','KeyK','KeyY','KeyX','KeyZ'].includes(c))return}
+    if(!dialog&&active&&football?.active){if(c==='KeyT'||c==='KeyC'){e.preventDefault();return}if(['KeyN','KeyL','KeyB','KeyM','KeyK','KeyY','KeyX','KeyZ'].includes(c))return}
     if(dialog==='droneFlight'){if(c==='Escape'){e.preventDefault();markerFlight?.close()}return}
     if(dialog==='livePianoPanel'){if(c==='Escape'){e.preventDefault();closePanel(false)}else if(!e.repeat&&instrumentShortcutButtons[c])trigger(instrumentShortcutButtons[c]);return}
     if(dialog==='onlinePanel'){
@@ -760,7 +760,7 @@ function tick(now){
     else{
       football.frame(dt,now)
       if(!dialog)football.walk(dt,key,stickX,stickZ,edgeTurn,horizontalGain)
-      if(!dialog||renderOnce){if(camera.parent!==football.scene)football.scene.add(camera);multiplayer.frame(dt,football.scene,FOOTBALL.zone,football.teams);renderer.render(football.scene,camera);renderOnce=false}
+      if(!dialog||renderOnce){if(camera.parent!==football.scene)football.scene.add(camera);multiplayer.frame(dt,scene,FOOTBALL.zone,football.teams,SPORT_VIEW);renderer.render(football.scene,camera);renderOnce=false}
       return
     }
   }
@@ -790,7 +790,8 @@ function tick(now){
   if(camera.parent!==world)world.add(camera)
   if(multiplayer?.connected&&pranks.game.held)pranks.game.equip(null)
   if(!dialog){pranks.game.update(dt,elapsed,world);onlineDucks?.update(elapsed,onlineDuckMode&&!!multiplayer?.connected&&!indoor())}
-  multiplayer?.frame(dt,world,floor??-1)
+  football?.frame(dt,now,!!multiplayer?.connected)
+  multiplayer?.frame(dt,world,floor??-1,football?.teams,!indoor()?SPORT_VIEW:null)
   renderer.render(world,camera)
   renderOnce=false
 }
@@ -875,7 +876,7 @@ async function init(){
    capture(){const world=indoor()?inside.scene:scene;if(camera.parent!==world)world.add(camera);if(!indoor())traffic.prepare(camera);renderer.render(world,camera);const c=document.createElement('canvas'),w=game.width,h=game.height;const scale=Math.min(1,1200/Math.max(w,h));c.width=Math.max(1,Math.round(w*scale));c.height=Math.max(1,Math.round(h*scale));c.getContext('2d').drawImage(game,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.87)}
   });
   $('phoneOpen').onclick=()=>{if(ready&&!arcade?.active&&!dialog&&!pranks.game.ending)phone.open()};
-  football=createFootballArena({player,camera,send:payload=>multiplayer?.sendFootball(payload),notice,onExit:()=>exitFootball(),selfId:()=>multiplayer?.selfId})
+  football=createFootballArena({world:scene,player,camera,send:payload=>multiplayer?.sendFootball(payload),notice,onExit:()=>exitFootball(),selfId:()=>multiplayer?.selfId})
   multiplayer=createMultiplayer({
     show:showPanel,close:closePanel,notice,onFootball:m=>football.receive(m),onPiano:(enabled,state,serverNow)=>club.setShared(enabled,state,serverNow),onSeat:setPianoSeat,onPianoNote:(note,on,velocity)=>club.hearNote(note,on,velocity),onGesture:(kind,name,toMe)=>{if(kind==='clap')sound.clap();else if(toMe)notice(name+' يحيّيك 👋')},
     getState(){if(!ready||!active||arcade?.active)return null;return {x:player.x,y:player.ground+player.jump,z:player.z,yaw:player.yaw,zone:football?.active?FOOTBALL.zone:floor??-1}},
