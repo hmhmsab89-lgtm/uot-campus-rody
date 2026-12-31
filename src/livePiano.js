@@ -2,6 +2,12 @@
 // Standard 12-tone equal temperament, A4 = 440 Hz. No recorded songs.
 export const midiFrequency=n=>440*2**((n-69)/12)
 export const validMidi=n=>Number.isInteger(n)&&n>=48&&n<=84
+export function pianoLayout(scale,width,height){
+ const n=Number(scale),percent=Number.isFinite(n)?Math.max(70,Math.min(160,Math.round(n/5)*5)):100
+ const viewportWidth=Math.max(150,Number(width)||360),viewportHeight=Math.max(200,Number(height)||720)
+ const baseWidth=Math.min(660,viewportWidth-18),baseHeight=Math.min(310,Math.max(200,viewportHeight*.37))
+ return {percent,width:Math.round(Math.min(viewportWidth-18,baseWidth*percent/100)),height:Math.round(Math.min(Math.max(115,viewportHeight*.57),baseHeight*percent/100))}
+}
 const WHITE=[0,2,4,5,7,9,11,12]
 const BLACK=[1,3,6,8,10]
 const names=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B','C']
@@ -39,6 +45,21 @@ export function createPianoVoice(ctx,destination){
 export function createLivePiano({root,send,isActive=()=>true,close}){
  const keys=root.querySelector('#livePianoKeys'),oct=root.querySelector('#livePianoOctave'),status=root.querySelector('#livePianoStatus')
  let base=60;const held=new Map(),buttons=new Map()
+ const scaleInput=root.querySelector('#livePianoScale'),scaleValue=root.querySelector('#livePianoScaleValue')
+ const shrink=root.querySelector('#livePianoShrink'),enlarge=root.querySelector('#livePianoEnlarge'),reset=root.querySelector('#livePianoScaleReset')
+ let scale=100
+ try{const stored=localStorage.getItem('uot.livePianoScale');if(stored!==null)scale=pianoLayout(stored,innerWidth,innerHeight).percent}catch{}
+ function applyScale(value,save=true){
+  releaseAll()
+  const layout=pianoLayout(value,window.innerWidth,window.innerHeight)
+  scale=layout.percent;root.style.setProperty('--live-piano-width',layout.width+'px');root.style.setProperty('--live-piano-height',layout.height+'px')
+  scaleInput.value=String(scale);scaleValue.textContent=scale+'%';shrink.disabled=scale<=70;enlarge.disabled=scale>=160
+  if(save)try{localStorage.setItem('uot.livePianoScale',String(scale))}catch{}
+ }
+ scaleInput.addEventListener('input',()=>applyScale(scaleInput.value));shrink.onclick=()=>applyScale(scale-10);enlarge.onclick=()=>applyScale(scale+10);reset.onclick=()=>applyScale(100)
+ window.addEventListener('resize',()=>applyScale(scale,false))
+ window.visualViewport?.addEventListener('resize',()=>applyScale(scale,false))
+
  function render(){
   keys.replaceChildren();buttons.clear();oct.textContent='C'+(base/12-1)+' – C'+base/12
   const key=(i,black=false)=>{
@@ -69,5 +90,5 @@ export function createLivePiano({root,send,isActive=()=>true,close}){
  root.querySelector('#livePianoLower').onclick=()=>{releaseAll();base=Math.max(48,base-12);render()}
  root.querySelector('#livePianoHigher').onclick=()=>{releaseAll();base=Math.min(72,base+12);render()}
  root.querySelector('#livePianoClose').onclick=()=>{releaseAll();close()}
- render();return {releaseAll}
+ render();applyScale(scale,false);return {releaseAll,setScale:applyScale}
 }

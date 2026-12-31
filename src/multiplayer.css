@@ -106,3 +106,15 @@ body.arcade-active #onlineOpen,body.arcade-active #onlineVoiceHud{display:none!i
  .overlay header [data-shortcut]::after{margin-inline-start:1px}
  .piano-track[data-shortcut]::after{margin-inline-start:0}
 }
+
+/* Piano size is independent of world camera zoom. Keep all eight white keys in view. */
+#livePianoPanel{padding:8px;touch-action:pan-y}
+#livePianoPanel .live-piano-panel{width:min(var(--live-piano-width,660px),calc(100vw - 16px));max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px);overflow-y:auto;overflow-x:hidden}
+#livePianoKeys{height:var(--live-piano-height,clamp(200px,37vh,310px))}
+.live-piano-zoom{display:grid;grid-template-columns:40px minmax(0,1fr) 40px 36px;gap:6px;align-items:center;margin:8px 0 12px;padding:7px;background:#102b31;border:1px solid #426f68;border-radius:10px}
+.live-piano-zoom button{min-height:40px;min-width:0;background:#295249;border:1px solid #6aab99;color:#e5fff7;font-size:20px;border-radius:8px;touch-action:manipulation}
+.live-piano-zoom button:disabled{opacity:.45}
+.live-piano-zoom>div{min-width:0}
+.live-piano-zoom label{display:flex;justify-content:space-between;align-items:center;gap:3px;font-size:11px;height:auto;min-height:16px;line-height:1.3;white-space:nowrap}
+.live-piano-zoom input{display:block;width:100%;min-width:0;height:22px;accent-color:#7fe9cf;touch-action:pan-x}
+@media(max-width:470px){.live-piano-zoom{grid-template-columns:34px minmax(0,1fr) 34px 30px;gap:4px;padding:5px}.live-piano-zoom button{min-height:36px;font-size:18px}.live-piano-panel header h1{font-size:17px}.live-piano-panel p{font-size:12px}.live-piano-octave button{padding:6px;font-size:12px}}
