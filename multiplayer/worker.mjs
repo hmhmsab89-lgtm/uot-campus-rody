@@ -127,6 +127,13 @@ export class CampusRoom {
    p.seated=occupy;p.seatAt=now;ws.serializeAttachment(p)
    this.broadcast({type:'seat',holder:occupy?publicPeer(p):holder?publicPeer(holder):null});return
   }
+  if(m.type==='piano-note'){
+   if(!p.seated||!Number.isInteger(m.note)||m.note<48||m.note>84||typeof m.on!=='boolean')return
+   const velocity=m.on&&finite(m.velocity)?Math.max(.2,Math.min(1,m.velocity)):.8
+   if(m.on&&this.pianoState(now)?.track){this.setPiano({track:null,startAt:0,duration:0,updatedAt:now},now);p.piano=this.piano}
+   ws.serializeAttachment(p)
+   this.broadcast({type:'piano-note',id:p.id,note:m.note,on:m.on,velocity},ws);return
+  }
   if(m.type==='piano'){
    const current=this.pianoState(now)
    if(current&&now-current.updatedAt<1200){this.send(ws,{type:'error',message:'انتظر قليلاً قبل تبديل المقطوعة'});return}
