@@ -114,7 +114,7 @@ function objective(){
   $('missionLabel').textContent=data.label
   $('beacon').hidden=!goal
   $('switchStory').textContent=touring?'مهمة التسجيل':'جولة الحرم'
-  $('startText').textContent=registration.state==='register'?'ابدأ يومك الأول':'تابع يومك الجامعي'
+  $('startText').textContent='ابدأ في الساحة العامة'
   $('reset').textContent=registration.state==='register'&&!visited.size&&!registration.hasExtras&&!club.extras?'العودة للبداية':'لعبة جديدة'
   routeX=Infinity;lastMap=0;lastYaw=NaN
 }
@@ -419,11 +419,12 @@ async function lockMouse(){
   finally{if(epoch===lockEpoch){lockPending=false;if(document.pointerLockElement!==game)fallbackTip=true}}
   if(epoch!==lockEpoch||touchMode||dialog){if(!arcade?.active&&document.pointerLockElement===game)releaseWalkLock()}
 }
-function play(lock=!touchMode){
-  closePanel(false);active=true;$('launch').hidden=true
+function play(lock=!touchMode,joinPublic=true){
+  const first=!active;closePanel(false);active=true;$('launch').hidden=true
   document.body.classList.add('playing')
   if(lock&&!touchMode)lockMouse()
   wakeAudio()
+  if(first&&joinPublic)multiplayer?.autoPublic()
 }
 function clearKeys(){
   key.clear();const aim=lookDrag.clear(),stick=stickFinger;stickFinger=null;stickX=stickZ=edgeTurn=0;
@@ -505,6 +506,7 @@ function openLocationMarker(){if(!ready||dialog||arcade?.active||pranks.game.end
 function inputs(){
   if(mobile)$('showWallet').textContent='محفظة الطالب'
   $('play').onclick=e=>{notePointer(e);play(!touchMode)}
+  $('offlineLaunch').onclick=e=>{notePointer(e);multiplayer?.leave();play(!touchMode,false)}
   $('use').onclick=use
   $('respawn').onclick=respawn
   $('showWallet').onclick=$('wallet').onclick=()=>openDesk('wallet')
@@ -529,7 +531,7 @@ function inputs(){
   }
   $('newGame').onclick=restart
   function restart(){
-    multiplayer?.leave();clearStudy();club.reset();registration.reset();pranks.reset();touring=false
+    multiplayer?.leave();multiplayer?.resetAuto();clearStudy();club.reset();registration.reset();pranks.reset();touring=false
     spawn(0);task=0;objective();clearKeys();closePanel(false)
     doorOpen=0;doorWasOpen=false;active=false
     $('launch').hidden=false;document.body.classList.remove('playing','immersive');sound.mute(true)
@@ -722,12 +724,12 @@ async function init(){
   arcade=createArcade(renderer,{campus:{scene,ground:p=>p.x>27&&p.x<51?(p.x>38.15&&p.x<39.85?.03:-.12):0,
    obstacles:()=>{const list=[...blocks,...movingDoor,...traffic.cars];for(const o of pedestrians){const p=o.getWorldPosition(new T.Vector3());if(o.visible)list.push({x:p.x,z:p.z,w:.88,d:.88})}return list},
    player:()=>player,canEnter:()=>ready&&!multiplayer?.connected&&!indoor()&&!dialog&&!pranks.game.ending&&!!arcade.nearby(player),
-   parkingHint(v,spot){if(!ready||dialog||multiplayer?.connected||pranks.game.ending)return;if(v.distance<=3.2&&!indoor()){if(!active)play(false);arcade.enter(v.type);return}if(!spot){notice('لا يوجد مكان فارغ قرب المركبة حالياً');return}club.stop();pranks.game.clear();floor=null;clearKeys();Object.assign(player,spot);player.yaw=Math.atan2(v.state.x-spot.x,-(v.state.z-spot.z));player.ground=groundAt(player);play(false);eye(0,0);objective();notice('وصلت للمركبات · اضغط ركوب أو E');hud()},
+   parkingHint(v,spot){if(!ready||dialog||multiplayer?.connected||pranks.game.ending)return;if(v.distance<=3.2&&!indoor()){if(!active)play(false,false);arcade.enter(v.type);return}if(!spot){notice('لا يوجد مكان فارغ قرب المركبة حالياً');return}club.stop();pranks.game.clear();floor=null;clearKeys();Object.assign(player,spot);player.yaw=Math.atan2(v.state.x-spot.x,-(v.state.z-spot.z));player.ground=groundAt(player);play(false,false);eye(0,0);objective();notice('وصلت للمركبات · اضغط ركوب أو E');hud()},
    update(dt,p){elapsed=advanceDrivingCampus(elapsed,dt,p,player,{traffic,door,club,animateSite,pranks,scene})},
    prepare(c){traffic.prepare(c)}},
    onEnter(){clearKeys();club.stop();pranks.game.clear();pranks.game.equip(null);sound.mute(true);releaseWalkLock();},
    onExit(dest){ignoreDriveUnlockUntil=performance.now()+500;clearKeys();if(dialog){$(dialog).hidden=true;dialog=null};if(dest){floor=null;Object.assign(player,dest);player.ground=groundAt(player);active=true;objective()}if(active){$('launch').hidden=true;document.body.classList.add('playing');wakeAudio()}eye(0,0);renderOnce=true}});
-  $('colorPrank').onclick=()=>{if(!ready||arcade.active||multiplayer?.connected)return;if(!active)play(false);pranks.game.equip(pranks.game.held==='blaster'?null:'blaster');notice(pranks.game.held?'مسدس ألوان للمقالب · الأهداف بطّات فقط':'تم إخفاء الألوان')};
+  $('colorPrank').onclick=()=>{if(!ready||arcade.active||multiplayer?.connected)return;if(!active)play(false,false);pranks.game.equip(pranks.game.held==='blaster'?null:'blaster');notice(pranks.game.held?'مسدس ألوان للمقالب · الأهداف بطّات فقط':'تم إخفاء الألوان')};
   const markerWorld=()=>indoor()?inside.scene:scene;
   const renderInspection=c=>{const world=markerWorld();if(!indoor())traffic.prepare(c);renderer.render(world,c)};
   markerFlight=createInspectionFlight({root:$('droneFlight'),source:()=>camera,world:markerWorld,outdoors:()=>!indoor(),render:renderInspection,show:showPanel,back(){locationMarker.returnFlight();renderInspection(camera)},onShot(result){locationMarker.acceptFlight(result);renderInspection(camera)},
@@ -759,7 +761,7 @@ async function init(){
   multiplayer=createMultiplayer({
     show:showPanel,close:closePanel,notice,
     getState(){if(!ready||!active||arcade?.active)return null;return {x:player.x,y:player.ground+player.jump,z:player.z,yaw:player.yaw,zone:floor??-1}},
-    onJoin(slot){pranks.game.clear();pranks.game.equip(null);warp(0);const angle=slot*2.399963;const distance=slot?Math.min(.72,.16*Math.sqrt(slot)):0;player.x+=Math.cos(angle)*distance;player.z+=Math.sin(angle)*distance;eye(0,0);play(false);notice('دخلت الحرم الافتراضي مع الأصدقاء · افتح أونلاين للشات')}
+    onJoin(slot){pranks.game.clear();pranks.game.equip(null);warp(0);const angle=slot*2.399963;const distance=slot?Math.min(.72,.16*Math.sqrt(slot)):0;player.x+=Math.cos(angle)*distance;player.z+=Math.sin(angle)*distance;eye(0,0);if(!active)play(false,false);notice('أنت متصل بالحرم الافتراضي · افتح أونلاين للشات')}
   })
   inputs()
   club.update(0,0,false,muted)
@@ -786,12 +788,12 @@ async function init(){
   view=new T.MeshBasicMaterial({map:exterior.texture,color:0xfff7ed})
   objective()
   ready=true
-  if(startPoint)$('startText').textContent='ابدأ التجوّل'
+  if(startPoint)$('startText').textContent='ابدأ في الساحة العامة'
   window.addEventListener('hashchange',()=>{
     const entry=entryLinks.get(location.hash)
     if(entry===undefined||dialog||pranks.game.ending)return
     clearKeys();spawn(entry)
-    if(!active)$('startText').textContent='ابدأ التجوّل'
+    if(!active)$('startText').textContent='ابدأ في الساحة العامة'
   })
   const warmLobby=()=>{if(!active)setupInside()}
   if(window.requestIdleCallback)requestIdleCallback(warmLobby,{timeout:2300})

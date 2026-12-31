@@ -671,6 +671,29 @@ function buildStudent(style, material) {
   return bind(geo)
 }
 
+// Reuse generic university student rigs for online avatars; no named NPC likenesses.
+export function createOnlineStudent(styleIndex){
+ const styles=[0,1,2,3,4,5,9,10,11,12,13,14]
+ const style=styles[Math.abs(styleIndex)%styles.length],person=buildStudent(style,characterMaterial())
+ const {mesh,hip,chest,head,limbs}=person
+ mesh.castShadow=false
+ let phase=0
+ function update(dt,speed){
+  const moving=clamp(speed/1.5,0,1), pace=Math.min(2.3,Math.max(.8,speed))*3.1
+  phase+=dt*pace
+  const wave=sin(phase)
+  hip.position.y=.927+.022*Math.abs(wave)*moving
+  chest.rotation.y=.08*wave*moving
+  head.rotation.x=.015*sin(phase*.5)
+  for(const {s,thigh,calf,foot,upper,arm} of limbs){
+   const swing=s*wave*moving
+   thigh.rotation.x=.30*swing;calf.rotation.x=.33*Math.max(0,-swing);foot.rotation.x=-.14*swing
+   upper.rotation.x=-.31*swing;upper.rotation.z=.04*s;arm.rotation.x=-.12-.15*Math.max(0,-swing)
+  }
+ }
+ return {mesh,update,dispose(){mesh.skeleton.dispose();mesh.removeFromParent()}}
+}
+
 // Original Rody likeness uses the game's own procedural rig and atlas; no portrait is stored.
 export function createRodyPianist(){
  const person=buildStudent(rody,characterMaterial()),{mesh,hip,chest,head,limbs}=person;

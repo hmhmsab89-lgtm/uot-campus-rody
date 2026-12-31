@@ -33,3 +33,6 @@ body.arcade-active #onlineOpen,body.arcade-active #onlineVoiceHud{display:none!i
 #onlineRooms{display:grid;gap:6px;max-height:155px;overflow-y:auto;font-size:13px;padding:5px 0;touch-action:pan-y}
 #onlineRooms button{text-align:right;overflow-wrap:anywhere}
 #onlinePanel [hidden]{display:none!important}
+
+.online-launch-note{display:block;font-size:11px;max-width:300px;line-height:1.5;color:#d9f4ed;text-align:center;margin:8px auto}
+#onlineEnterPublic{width:100%}

@@ -38,9 +38,9 @@
       <strong id="goal">ادخل كلية علوم الحاسوب</strong>
     </div>
     <div id="launch">
-      <button class="primary" id="play"><svg viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M5 4.6c0-1.5 1.4-2.2 2.6-1.5l12 7.4c1.2.7 1.2 2.3 0 3l-12 7.4c-1.2.7-2.6 0-2.6-1.5Z"/></svg><span id="startText">ابدأ يومك الأول</span></button>
+      <button class="primary" id="play"><svg viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M5 4.6c0-1.5 1.4-2.2 2.6-1.5l12 7.4c1.2.7 1.2 2.3 0 3l-12 7.4c-1.2.7-2.6 0-2.6-1.5Z"/></svg><span id="startText">ابدأ في الساحة العامة</span></button>
       <div class="keys"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span> للحركة <em></em><svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="7"/><path d="M12 6v4"/></svg> للنظر <em></em><kbd>E</kbd> تفاعل</div>
-      <div class="touchHint">اسحب يمين الشاشة للنظر</div><button id="arcadeLaunch">اذهب للمواقف</button><button id="onlineLaunch">لعب أونلاين مع الأصدقاء</button>
+      <div class="touchHint">اسحب يمين الشاشة للنظر</div><button id="arcadeLaunch">اذهب للمواقف</button><button id="onlineLaunch">الغرف الخاصة والأونلاين</button><button id="offlineLaunch">لعب فردي</button><small class="online-launch-note">الدخول العام باسم مستعار، ومشاركة الحركة داخل اللعبة فقط. المايك مغلق افتراضياً.</small>
     </div>
     <div id="touch">
       <div id="stick"><div></div></div>
@@ -75,20 +75,23 @@
   <div id="droneFlight" hidden dir="rtl"><div id="droneLook" aria-label="اسحب لتدوير كاميرا الدرون"></div><div class="flight-top"><button id="droneFlightBack">رجوع</button><div><strong>درون التصوير</strong><small id="droneFlightRange">كاميرا المعاينة المحلية</small></div><button id="droneFlightShot">📷 التقط لقطة</button></div><div class="flight-crosshair">＋</div><div class="flight-pad" dir="ltr"><button data-flight-move="forward" aria-label="تقدم">▲</button><div><button data-flight-move="left" aria-label="يسار">◀</button><button data-flight-move="back" aria-label="رجوع">▼</button><button data-flight-move="right" aria-label="يمين">▶</button></div></div><div class="flight-height"><button data-flight-move="up">↑ صعود</button><button data-flight-move="down">↓ نزول</button><button id="droneDownView" aria-label="النظر للأسفل">⌄ نظر للأسفل</button><button id="droneResetView" aria-label="إعادة الكاميرا الأصلية">↺ إعادة</button></div><div class="flight-hint">اضغط باستمرار للتحريك · اسحب للنظر · صوّب والتقط</div></div>
  <div class="overlay" id="onlinePanel" hidden><section dir="rtl" aria-label="اللعب الجماعي">
 <header><h1>الحرم مع الأصدقاء</h1><button data-close aria-label="إغلاق">×</button></header>
-<p>العب مع أصدقائك بأسماء مستعارة. الغرف العامة تظهر للجميع، والخاصة غير ظاهرة بالقائمة. لتأمين الخاصة أضف كلمة مرور؛ فالرمز من 3 أرقام قابل للتخمين.</p>
-<form id="onlineJoin"><label>اسمك باللعبة<input id="onlineName" maxlength="24" required autocomplete="off" placeholder="مثلاً رودي"></label>
-<div class="online-row"><button id="onlineModePublic" type="button" aria-pressed="true">🌐 غرف عامة</button><button id="onlineModePrivate" type="button" aria-pressed="false">🔒 غرفة خاصة</button></div>
-<div id="onlinePublicList"><div class="online-row"><b>الغرف العامة</b><button id="onlineRefresh" type="button">تحديث</button></div><div id="onlineRooms" aria-live="polite">اضغط تحديث لعرض الغرف</div></div>
+<p>الساحة العامة مشتركة بدون رمز. الحركة الافتراضية مرئية للموجودين باسم مستعار، ولا تُشارك معلومات GPS. المايك اختياري. الغرف الخاصة غير ظاهرة للآخرين وبإمكانك تأمينها بكلمة مرور.</p>
+<form id="onlineJoin"><label>اسمك باللعبة<input id="onlineName" maxlength="24" autocomplete="off" placeholder="اسم مستعار تلقائي"></label>
+<div class="online-row"><button id="onlineModePublic" type="button" aria-pressed="true">🌐 الساحة العامة</button><button id="onlineModePrivate" type="button" aria-pressed="false">🔒 غرفة خاصة</button></div>
+<button id="onlineEnterPublic" class="primary" type="button">دخول الساحة العامة</button>
+<div id="onlinePrivateFields" hidden>
 <label>رمز الغرفة<input id="onlineCode" maxlength="3" pattern="[0-9]{3}" inputmode="numeric" dir="ltr" autocomplete="off" placeholder="مثلاً 321"></label>
-<label id="onlinePasswordLabel" hidden>كلمة المرور (اختيارية، 6 أحرف فأكثر)<input id="onlinePassword" type="password" maxlength="64" autocomplete="off" placeholder="إذا كانت الغرفة محمية"></label>
-<div class="online-row"><button id="onlineCreate" type="button">إنشاء غرفة عامة</button><button id="onlineConnect" class="primary" type="submit">دخول بالرمز</button></div></form>
-<div id="onlineRoomView" hidden><div class="online-row"><span><span id="onlineRoomKind"></span> · الغرفة: <b id="onlineRoomCode" dir="ltr"></b></span><button id="onlineCopy">نسخ الرمز</button><span id="onlineCount"></span></div>
+<label>كلمة المرور (اختيارية، 6 أحرف فأكثر)<input id="onlinePassword" type="password" maxlength="64" autocomplete="off" placeholder="إذا كانت الغرفة محمية"></label>
+<small>الرمز وحده سهل التخمين؛ استخدم كلمة مرور للخصوصية.</small>
+<div class="online-row"><button id="onlineCreate" type="button">إنشاء غرفة خاصة</button><button id="onlineConnect" class="primary" type="submit">دخول بالرمز</button></div></div></form>
+<div id="onlineRoomView" hidden><div class="online-row"><span><b id="onlineRoomKind"></b> <b id="onlineRoomCode" dir="ltr"></b></span><button id="onlineCopy">نسخ الرمز</button><span id="onlineCount"></span></div>
+<div class="online-row"><button id="onlineSwitchPrivate">🔒 غرفة خاصة</button><button id="onlineSwitchPublic">🌐 العودة للعامة</button></div>
 <ul id="onlineMembers" aria-label="اللاعبون"></ul>
 <h3>شات الغرفة</h3><div id="onlineMessages" role="log" aria-live="polite"></div>
 <form id="onlineChatForm"><input id="onlineMessage" maxlength="240" aria-label="رسالة" autocomplete="off" placeholder="اكتب رسالة…"><button class="primary" type="submit">إرسال</button></form>
 <h3>الصوت</h3><small>اختياري، حتى 20 مشاركاً صوتياً. قد تقل السلاسة إذا تحدث عدد كبير معاً. الصوت مباشر بين الأجهزة بدون تسجيل؛ قد يكشف عنوان IP للمشاركين. فعّله فقط مع أشخاص تثق بهم. يبدأ المايك مكتوماً.</small>
 <div class="online-row"><button id="onlineVoice">تفعيل الغرفة الصوتية</button><button id="onlineTalk" hidden>تشغيل المايك</button><button id="onlineUnlockAudio">تشغيل السماع</button></div>
-</div><p id="onlineStatus" role="status"></p><div class="online-row"><button id="onlineLeave" hidden>مغادرة الغرفة</button><button data-close>رجوع للتجول</button></div>
+</div><p id="onlineStatus" role="status"></p><div class="online-row"><button id="onlineLeave" hidden>اللعب الفردي</button><button data-close>رجوع للتجول</button></div>
 </section></div>
   <div class="overlay" id="menu" hidden>
     <section>

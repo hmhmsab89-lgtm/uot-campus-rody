@@ -1,41 +1,27 @@
 import * as T from 'three'
 import './multiplayer.css'
 import {createVoice} from './multiplayerVoice.js'
+import {createOnlineStudent} from './people.js'
 
 const el=id=>document.getElementById(id)
 const clean=(s,n)=>String(s??'').replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g,'').trim().slice(0,n)
 const validRoom=s=>/^\d{3}$/.test(s)
-const nameColors=[0x24538c,0x42644e,0x8b5044,0x385e62,0x68547f,0xc58e42]
-const sharedGeo={
- body:new T.CapsuleGeometry(.20,.40,3,8),head:new T.SphereGeometry(.135,10,8),limb:new T.CapsuleGeometry(.064,.24,2,6)
-}
 function createAvatar(name,id){
  const root=new T.Group()
  let hash=0;for(const c of id)hash=(hash*31+c.charCodeAt(0))|0
- const jacket=new T.MeshStandardMaterial({color:nameColors[Math.abs(hash)%nameColors.length],roughness:.9})
- const pants=new T.MeshStandardMaterial({color:0x29313a,roughness:.86})
- const skin=new T.MeshStandardMaterial({color:0xc99b79,roughness:.85})
- const body=new T.Mesh(sharedGeo.body,jacket);body.position.y=1.08
- const head=new T.Mesh(sharedGeo.head,skin);head.position.y=1.59
- const legs=[],arms=[]
- for(const dir of [-1,1]){
-   const leg=new T.Group();leg.position.set(dir*.109,.73,0)
-   const mesh=new T.Mesh(sharedGeo.limb,pants);mesh.scale.y=1.6;mesh.position.y=-.29;leg.add(mesh);legs.push(leg);root.add(leg)
-   const arm=new T.Group();arm.position.set(dir*.265,1.29,0)
-   const a=new T.Mesh(sharedGeo.limb,jacket);a.position.y=-.17;arm.add(a);arms.push(arm);root.add(arm)
- }
- root.add(body,head)
+ const student=createOnlineStudent(hash)
+ root.add(student.mesh)
  const canvas=document.createElement('canvas');canvas.width=512;canvas.height=112
  const ctx=canvas.getContext('2d');ctx.fillStyle='#142c3a';ctx.beginPath();ctx.roundRect(3,3,506,106,18);ctx.fill();ctx.strokeStyle='#80eadc';ctx.lineWidth=5;ctx.stroke();ctx.font='bold 39px Vazirmatn, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#f7fffc';ctx.fillText(name,256,58,470)
  const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace
  const label=new T.Sprite(new T.SpriteMaterial({map:texture,depthTest:true,transparent:true}));label.position.y=1.99;label.scale.set(1.52,.33,1);root.add(label)
- return {root,legs,arms,materials:[jacket,pants,skin,label.material],texture,phase:0}
+ return {root,student,label,texture}
 }
-function releaseAvatar(a){a.root.removeFromParent();a.texture.dispose();a.materials.forEach(m=>m.dispose())}
+function releaseAvatar(a){a.root.removeFromParent();a.texture.dispose();a.label.material.dispose();a.student.dispose()}
 
 export function createMultiplayer({show,close,notice,getState,onJoin}){
  const peers=new Map(),avatars=new Map(),blocked=new Set()
- let ws=null,id=null,room='',nickname='',joined=false,requested=false,attempt=0,retry=null,watchdog=null,endpoint='',lastPos='',unread=0,roomToken='',roomKind='public',mode='public',busy=false
+ let ws=null,id=null,room='',nickname='',joined=false,requested=false,attempt=0,retry=null,watchdog=null,endpoint='',lastPos='',unread=0,roomToken='',roomKind='public',mode='public',busy=false,spawned=false,autoStarted=false,joinEpoch=0
  let voiceConfirmed=false,voicePending=false
  const report=m=>{el('onlineStatus').textContent=m}
  const voice=createVoice({send,peers:()=>new Map([...peers].filter(([i])=>!blocked.has(i))),self:()=>id,report})
@@ -57,6 +43,7 @@ export function createMultiplayer({show,close,notice,getState,onJoin}){
   el('onlineTalk').hidden=!voiceConfirmed
   el('onlineTalk').textContent=voice.talking?'كتم المايك':'تشغيل المايك'
   el('onlineLeave').hidden=!connected&&!requested
+  el('onlineSwitchPrivate').hidden=roomKind!=='public';el('onlineSwitchPublic').hidden=roomKind==='public';el('onlineCopy').hidden=roomKind==='public'
  }
  function roster(){
   const list=el('onlineMembers');list.replaceChildren()
@@ -98,8 +85,8 @@ export function createMultiplayer({show,close,notice,getState,onJoin}){
    if(m.type==='hello'){send({type:'join',name:nickname});return}
    if(m.type==='welcome'){
     clearTimeout(watchdog);clearPeers();id=m.id;for(const p of m.peers||[])if(p.id!==id)peers.set(p.id,p)
-    joined=true;requested=true;attempt=0;lastPos='';el('onlineRoomCode').textContent=room;el('onlineRoomKind').textContent=roomKind==='public'?'عامة':'خاصة';roster();report('متصل الآن · المايك مكتوم افتراضياً')
-    onJoin(Number.isInteger(m.slot)?m.slot:0);return
+    joined=true;requested=true;attempt=0;lastPos='';el('onlineRoomCode').textContent=room;el('onlineRoomKind').textContent=roomKind==='public'?'الساحة العامة':'الغرفة الخاصة';el('onlineRoomCode').hidden=roomKind==='public';roster();report('متصل الآن · المايك مكتوم افتراضياً')
+    if(!spawned){spawned=true;onJoin(Number.isInteger(m.slot)?m.slot:0)}return
    }
    if(!joined)return
    if(m.type==='peer'){peers.set(m.peer.id,m.peer);roster();voice.sync()}
@@ -138,48 +125,52 @@ export function createMultiplayer({show,close,notice,getState,onJoin}){
  }
  function setMode(value){
   mode=value;el('onlineModePublic').setAttribute('aria-pressed',String(mode==='public'));el('onlineModePrivate').setAttribute('aria-pressed',String(mode==='private'))
-  el('onlinePublicList').hidden=mode!=='public';el('onlinePasswordLabel').hidden=mode!=='private'
-  el('onlineCreate').textContent=mode==='public'?'إنشاء غرفة عامة':'إنشاء غرفة خاصة'
-  if(mode==='public')refreshRooms()
+  el('onlinePrivateFields').hidden=mode!=='private';el('onlineEnterPublic').hidden=mode!=='public'
  }
- async function refreshRooms(){
-  const button=el('onlineRefresh'),list=el('onlineRooms')
-  if(button.disabled)return
-  button.disabled=true
+ function applyNickname(){
+  nickname=clean(el('onlineName').value,24)||'زائر '+String(crypto.getRandomValues(new Uint16Array(1))[0]%10000).padStart(4,'0')
+  el('onlineName').value=nickname
+ }
+ async function enterPublic(){
+  if(requested||busy)return
+  autoStarted=true;applyNickname();setMode('public')
+  busy=true;const epoch=++joinEpoch;el('onlineEnterPublic').disabled=true
   try{
-   const v=await api('/rooms');list.replaceChildren()
-   for(const r of v.rooms||[]){
-    const b=document.createElement('button');b.type='button';b.textContent=r.title+' · '+r.code+'  ← دخول';b.onclick=()=>{el('onlineCode').value=r.code;join(false)};list.append(b)
-   }
-   if(!list.children.length)list.textContent='لا توجد غرف عامة حالياً. أنشئ غرفة!'
-  }catch{list.textContent='تعذّر عرض الغرف. اضغط تحديث للمحاولة.'}
-  finally{button.disabled=false}
+   if(!await loadEndpoint())throw Error('خادم الأونلاين غير مربوط بعد')
+   if(epoch!==joinEpoch)return
+   room='';roomToken='public';roomKind='public';requested=true;joined=false;spawned=false;attempt=0;el('onlineMessages').replaceChildren();connect()
+  }catch(e){report(e.message||'تعذر دخول الساحة العامة')}
+  finally{busy=false;el('onlineEnterPublic').disabled=false}
  }
+ function autoPublic(){if(!autoStarted){autoStarted=true;enterPublic()}}
  async function join(create=false){
    if(requested||busy)return
-   nickname=clean(el('onlineName').value,24)
+   applyNickname()
    const code=el('onlineCode').value.trim().replace(/[٠-٩]/g,c=>String(c.charCodeAt(0)-1632));const password=mode==='private'?el('onlinePassword').value:''
    if(!nickname||(!create&&!validRoom(code))){report('اكتب اسمك ورمز غرفة من 3 أرقام، أو أنشئ غرفة جديدة');return}
    if(create&&password&&password.length<6){report('كلمة المرور لا تقل عن 6 أحرف');return}
-   busy=true;el('onlineConnect').disabled=true;el('onlineCreate').disabled=true
+   busy=true;const epoch=++joinEpoch;el('onlineConnect').disabled=true;el('onlineCreate').disabled=true
    report(create?'جاري إنشاء الغرفة…':'جاري التحقق من الرمز…')
    try{
     const v=await api(create?'/rooms/create':'/rooms/join',create?{visibility:mode,password}:{code,password})
+    if(epoch!==joinEpoch)return
     if(!validRoom(v.code)||!/^[a-f0-9]{32}$/.test(v.token))throw new Error('استجابة غرفة غير صالحة')
     room=v.code;roomToken=v.token;roomKind=v.visibility;el('onlineCode').value=room;el('onlinePassword').value=''
-    requested=true;joined=false;attempt=0;el('onlineMessages').replaceChildren();setStatus('idle');connect()
+    requested=true;joined=false;spawned=false;attempt=0;el('onlineMessages').replaceChildren();setStatus('idle');connect()
    }catch(e){report(e.message||'تعذر الوصول للغرفة')}
    finally{busy=false;el('onlineConnect').disabled=false;el('onlineCreate').disabled=false}
  }
  function leave(){
-  requested=false;joined=false;clearTimeout(retry);clearTimeout(watchdog);voice.stop();voiceConfirmed=false;voicePending=false
+  joinEpoch++;requested=false;joined=false;spawned=false;clearTimeout(retry);clearTimeout(watchdog);voice.stop();voiceConfirmed=false;voicePending=false
   if(ws){const old=ws;ws=null;old.close(1000,'Leave')}
   clearPeers();lastPos='';unread=0;setStatus('idle');report('خرجت من الغرفة. تم إيقاف المايك.')
  }
  function toggleTalk(){if(!voiceConfirmed)return;voice.setTalk(!voice.talking);setStatus('connected')}
  el('onlineCreate').onclick=()=>join(true)
- el('onlineModePublic').onclick=()=>setMode('public');el('onlineModePrivate').onclick=()=>setMode('private');el('onlineRefresh').onclick=refreshRooms
- el('onlineJoin').onsubmit=e=>{e.preventDefault();join()}
+ el('onlineModePublic').onclick=()=>setMode('public');el('onlineModePrivate').onclick=()=>setMode('private');el('onlineEnterPublic').onclick=enterPublic
+ el('onlineSwitchPrivate').onclick=()=>{leave();setMode('private');el('onlineCode').value='';report('أدخل رمز غرفة خاصة أو أنشئ واحدة')}
+ el('onlineSwitchPublic').onclick=()=>{leave();enterPublic()}
+ el('onlineJoin').onsubmit=e=>{e.preventDefault();mode==='public'?enterPublic():join()}
  el('onlineLeave').onclick=leave
  el('onlineCopy').onclick=async()=>{try{await navigator.clipboard.writeText(room);report('تم نسخ رمز الغرفة')}catch{report('انسخ الرمز الظاهر يدوياً')}}
  el('onlineChatForm').onsubmit=e=>{e.preventDefault();const v=clean(el('onlineMessage').value,240);if(v&&joined&&send({type:'chat',text:v}))el('onlineMessage').value=''}
@@ -193,7 +184,7 @@ export function createMultiplayer({show,close,notice,getState,onJoin}){
  }
  document.addEventListener('visibilitychange',()=>{if(document.hidden){voice.mute();setStatus(joined?'connected':'idle')}})
  window.addEventListener('pagehide',leave)
- function open(){unread=0;setStatus(joined?'connected':'idle');show('onlinePanel');if(!joined&&mode==='public')refreshRooms()}
+ function open(){unread=0;setStatus(joined?'connected':'idle');show('onlinePanel')}
  el('onlineOpen').onclick=open;el('onlineLaunch').onclick=open
  // Send at most 5 changed virtual poses/second; idle clients send nothing.
  const timer=setInterval(()=>{
@@ -213,11 +204,9 @@ export function createMultiplayer({show,close,notice,getState,onJoin}){
    if(dist>5||Math.abs(prev.y-p.pos.y)>3)prev.set(p.pos.x,p.pos.y,p.pos.z)
    else prev.lerp(new T.Vector3(p.pos.x,p.pos.y,p.pos.z),1-Math.exp(-10*dt))
    a.root.rotation.y=-p.pos.yaw
-   a.phase+=dt*9
-   const swing=Math.min(.56,dist*1.5)*Math.sin(a.phase)
-   for(let i=0;i<2;i++){a.legs[i].rotation.x=(i===0?1:-1)*swing;a.arms[i].rotation.x=(i===0?-1:1)*swing*.75}
+   a.student.update(dt,Math.min(3,dist*10))
   }
  }
  setStatus('idle')
- return {open,leave,frame,get connected(){return joined},destroy(){clearInterval(timer);leave()}}
+ return {open,leave,frame,autoPublic,resetAuto(){autoStarted=false},get connected(){return joined},destroy(){clearInterval(timer);leave()}}
 }
