@@ -134,3 +134,22 @@ emote(emoteSockets[0],'wave','wave-b');assert.deepEqual(emoteSockets[1].messages
 const after=emoteSockets[1].messages.length;emote(emoteSockets[0],'wave','wave-b');assert.equal(emoteSockets[1].messages.length,after)
 setPos(emoteSockets[0],{x:rody.x,y:0,z:rody.z,zone:-1});emote(emoteSockets[0],'clap','musician');assert.equal(emoteSockets[1].messages.at(-1).kind,'clap')
 console.log('PASS: emote proximity, same floor, musician NPC, rate limit, broadcast')
+const phSockets=[new Socket('phone-owner'),new Socket('observer'),new Socket('late')]
+const phRoom=new CampusRoom({getWebSockets:()=>phSockets}, {})
+const phSend=(s,m)=>phRoom.webSocketMessage(s,JSON.stringify(m))
+phSend(phSockets[0],{type:'join',name:'Phone player'})
+phSend(phSockets[1],{type:'join',name:'Observer'})
+const standing={x:0,y:0,z:0,yaw:0,zone:-1}
+phSend(phSockets[0],{type:'move',pos:{...standing,phone:true,screen:'private',notes:'private'}})
+assert.equal(phSockets[1].messages.at(-1).pos.phone,true)
+assert(!('screen' in phSockets[1].messages.at(-1).pos))
+assert(!('notes' in phSockets[1].messages.at(-1).pos))
+phSend(phSockets[2],{type:'join',name:'Late observer'})
+assert.equal(phSockets[2].messages.at(-1).peers.find(p=>p.id==='phone-owner').pos.phone,true)
+phSockets[0].att.moveAt=0
+phSend(phSockets[0],{type:'move',pos:{...standing,phone:false}})
+assert.equal(phSockets[1].messages.at(-1).pos.phone,undefined)
+assert.equal(phSockets[2].messages.at(-1).pos.phone,undefined)
+assert.equal(validPosition({...standing,phone:'true'}).phone,undefined)
+assert.equal(validPosition({...standing,zone:11,phone:true}).phone,undefined)
+console.log('PASS: phone use is only a boolean pose, no private data; late join and close sync')

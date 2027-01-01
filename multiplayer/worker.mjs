@@ -21,7 +21,7 @@ const finite=n=>typeof n==='number'&&Number.isFinite(n)
 export function validPosition(p){
  if(!p||!['x','y','z','yaw'].every(k=>finite(p[k])))return null
  if(Math.abs(p.x)>300||Math.abs(p.z)>300||p.y< -10||p.y>50||!Number.isInteger(p.zone)||p.zone< -1||p.zone>12)return null
- return {x:Math.round(p.x*100)/100,y:Math.round(p.y*100)/100,z:Math.round(p.z*100)/100,yaw:Math.atan2(Math.sin(p.yaw),Math.cos(p.yaw)),zone:p.zone}
+ return {x:Math.round(p.x*100)/100,y:Math.round(p.y*100)/100,z:Math.round(p.z*100)/100,yaw:Math.atan2(Math.sin(p.yaw),Math.cos(p.yaw)),zone:p.zone,...(p.phone===true&&p.zone!==FOOTBALL.zone?{phone:true}:{})}
 }
 export default {
  async fetch(request,env){
