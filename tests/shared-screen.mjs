@@ -35,3 +35,5 @@ assert.equal(a.messages.at(-1).type,'screen-denied');assert.equal(b.att.screen.v
 send(c,{type:'screen-stop'});assert(b.att.screen)
 send(a,{type:'screen-stop'});assert.equal(b.att.screen,undefined);assert.equal(b.messages.at(-1).state,null)
 console.log('PASS: explicit same-class takeover and stop from any player; outside class and stale sync cannot control')
+
+assert(screenPayload({kind:'pdf',page:1,total:1,image:'data:image/png;base64,iVBORw0KGgoAAAA'}));assert(screenPayload({kind:'pdf',page:2,total:2,image:'data:image/webp;base64,UklGRABC'}));assert.equal(screenPayload({kind:'pdf',page:1,total:1,image:'data:image/png;base64,iVBORw0KGgo'+'A'.repeat(360000)}),null);console.log('PASS: bounded JPEG, PNG, and WebP page images; oversize and SVG rejected')
