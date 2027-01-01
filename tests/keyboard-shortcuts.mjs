@@ -29,3 +29,11 @@ assert(main.includes("if(active&&!dialog&&multiplayer?.connected&&!football?.act
 const studentBag=html.split('id="studentBag"')[1].split('id="satchel"')[0]
 for(const id of ['studentBagPhone','studentBagWallet','studentBagMap'])assert(studentBag.includes(id))
 console.log('PASS: Q opens and closes online student bag, with study tools and noncombat controls')
+
+const voiceCss=readFileSync(new URL('../src/multiplayer.css',import.meta.url),'utf8')
+assert.equal((html.match(/class="voiceMuteSlash"/g)||[]).length,2)
+assert(html.includes('</svg><kbd>V</kbd></button>')&&html.includes('</svg><kbd>J</kbd></button>'))
+assert(voiceCss.includes('button[aria-pressed=false] .voiceMuteSlash{display:block}'))
+assert(voiceCss.includes('button[data-shortcut]::after{content:none!important;display:none!important}'))
+assert(!voiceCss.includes('#onlineVoiceControls button kbd{display:none}'))
+console.log('PASS: voice mute marks confined to icons, separate visible keyboard badges')
