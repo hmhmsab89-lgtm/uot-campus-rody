@@ -212,7 +212,7 @@ export function createMultiplayer({show,close,notice,getState,onJoin,onPiano=()=
  const timer=setInterval(()=>{
    if(!joined)return
    const state=getState();if(!state)return
-   const pos={x:Math.round(state.x*20)/20,y:Math.round(state.y*20)/20,z:Math.round(state.z*20)/20,yaw:Math.round(state.yaw*20)/20,zone:state.zone}
+   const pos={x:Math.round(state.x*20)/20,y:Math.round(state.y*20)/20,z:Math.round(state.z*20)/20,yaw:Math.round(state.yaw*20)/20,zone:state.zone,phone:state.phone===true}
    const s=JSON.stringify(pos);if(s!==lastPos){if(send({type:'move',pos})){lastPos=s}}
  },200)
  function frame(dt,world,zone,teams=null,sportView=null){
@@ -233,7 +233,7 @@ export function createMultiplayer({show,close,notice,getState,onJoin,onPiano=()=
    a.root.rotation.y=onlineAvatarYaw(p.pos.yaw)
    const g=p.gesture,progress=g?(performance.now()-g.start)/EMOTE_DURATION:1
    if(progress>=1&&g)delete p.gesture
-   a.student.update(dt,Math.min(3,dist*10),g&&progress<1?{kind:g.kind,progress}:null)
+   a.student.update(dt,Math.min(3,dist*10),g&&progress<1?{kind:g.kind,progress}:null,p.pos.phone===true&&p.pos.zone!==11)
   }
  }
  setStatus('idle')

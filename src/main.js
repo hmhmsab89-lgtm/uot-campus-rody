@@ -25,6 +25,7 @@ import {FOOTBALL} from '../multiplayer/football-rules.mjs'
 import {studentNear} from './secrets.js'
 import {campusPrompt,teaObjective,talk} from './campusLife.js'
 import {bakeCourtyard,skyDome} from './daylight.js'
+import {campusTime,createCampusLighting} from './dayNight.js'
 import {createPhone} from './phone.js'
 import {createLocationMarker,markerData,pickLocation} from './locationMarker.js'
 import './locationMarker.css'
@@ -66,6 +67,7 @@ const tasks=[
 let task=0,active=false,dialog=null,ready=false,elapsed=0,noticeTimer
 let seatedReturn=null,pianoSeated=false,liveInstrument,firstPersonGestures,lastEmote=-10000
 let renderer,scene,camera,building,traffic,animateSite,sun,guide,arcade,phone,locationMarker,markerFlight,multiplayer
+let campusLighting,lastLightAt=-1000
 let doorOpen=0,doorWasOpen=false,muted=false,quality='auto'
 let pixelScale=1,verticalFov=65,horizontalGain=1.25,verticalGain=.95,headBob=true
 let frames=0,sampleStart=0,slow=0,fast=0,lockPending=false,edgeTurn=0
@@ -756,6 +758,8 @@ let previous=0
 function tick(now){
   const dt=clamp((now-previous)/1000,.001,.085);previous=now
   requestAnimationFrame(tick)
+  // Update light and the clock even when movement is paused. No extra animation network traffic.
+  if(campusLighting&&now-lastLightAt>250){lastLightAt=now;campusLighting.update()}
   if(arcade?.active){arcade.frame(dt);return}
   if(dialog==='droneFlight'){if(renderOnce){markerFlight?.invalidate();renderOnce=false}markerFlight?.frame(dt);return}
   if(football?.active){
@@ -806,8 +810,8 @@ async function init(){
   scene.fog=new T.FogExp2(0xecdac1,.009)
   camera=new T.PerspectiveCamera(62,1,.042,275)
   const startPoint=entryLinks.get(location.hash)??0
-  spawn(startPoint);skyDome(scene)
-  scene.add(new T.HemisphereLight(0xdfefff,0xdac6b1,1.72))
+  spawn(startPoint);const sky=skyDome(scene)
+  const ambient=new T.HemisphereLight(0xdfefff,0xdac6b1,1.72);scene.add(ambient)
   sun=new T.DirectionalLight(0xfff5e9,3.22)
   sun.position.set(42,54,46);sun.target.position.set(10,0,11)
   sun.castShadow=true
@@ -819,6 +823,7 @@ async function init(){
   const textures=new Promise(resolve=>{T.DefaultLoadingManager.onLoad=resolve})
   const m=makeMaterials();materials=m
   building=college(scene,solid,m)
+  campusLighting=createCampusLighting({sky,sun,ambient,fog:scene.fog,building,materials:m,clock:$('campusTime'),onTime:t=>{inside?.setNight(t.night);phone?.setTime(t.label)}});campusLighting.update()
   club=createClub({scene,blocks,solid,sound,player,notice,show:showPanel,close:()=>closePanel(),refresh:objective,multiplayer:()=>multiplayer,canHear:()=>!indoor(),openInstrument:openLiveInstrument})
   animateSite=site(scene,solid,m)
   footballDoor=createFootballDoor(scene)
@@ -872,6 +877,7 @@ async function init(){
    }});
   $('locationMarkerOpen').onclick=openLocationMarker;
   phone=createPhone({
+   clock:()=>campusTime().label,
    onOpen(){showPanel('phone');renderOnce=true},
    onClose(){if(dialog==='phone'){dialog=null;clearKeys();wakeAudio();renderOnce=true}},
    onMap(){showPanel('mapScreen')},
@@ -882,7 +888,7 @@ async function init(){
   football=createFootballArena({world:scene,player,camera,send:payload=>multiplayer?.sendFootball(payload),notice,onExit:()=>exitFootball(),selfId:()=>multiplayer?.selfId,playSound:(...args)=>sound.sportEffect(...args),audible:()=>active&&!dialog&&!indoor()&&!muted,footstepMotion:(...args)=>sound.footstepMotion(...args)})
   multiplayer=createMultiplayer({
     show:showPanel,close:closePanel,notice,onFootball:m=>football.receive(m),onPiano:(enabled,state,serverNow)=>club.setShared(enabled,state,serverNow),onSeat:setPianoSeat,onPianoNote:(note,on,velocity)=>club.hearNote(note,on,velocity),onGesture:(kind,name,toMe)=>{if(kind==='clap')sound.clap();else if(toMe)notice(name+' يحيّيك 👋')},
-    getState(){if(!ready||!active||arcade?.active)return null;return {x:player.x,y:player.ground+player.jump,z:player.z,yaw:player.yaw,zone:football?.active?FOOTBALL.zone:floor??-1}},
+    getState(){if(!ready||!active||arcade?.active)return null;return {x:player.x,y:player.ground+player.jump,z:player.z,yaw:player.yaw,zone:football?.active?FOOTBALL.zone:floor??-1,phone:dialog==='phone'&&phone?.active===true}},
     onJoin(slot){onlineDuckMode=false;onlineDucks.reset();pranks.game.clear();pranks.game.equip(null);warp(0);const angle=slot*2.399963;const distance=slot?Math.min(.72,.16*Math.sqrt(slot)):0;player.x+=Math.cos(angle)*distance;player.z+=Math.sin(angle)*distance;eye(0,0);if(!active)play(false,false);notice('أنت متصل بالحرم الافتراضي · افتح أونلاين للشات')}
   })
   firstPersonGestures=createFirstPersonGestures(camera)

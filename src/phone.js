@@ -5,7 +5,7 @@ const names={home:'الهاتف',telegram:'تليگرام • محاكاة',inst
 const chatNames={saved:'الرسائل المحفوظة',group:'مجموعة الدراسة الافتراضية',guide:'مساعد الحرم الافتراضي'}
 const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const $=id=>document.getElementById(id)
-export function createPhone({capture,onClose,onMap,onOpen,look}){
+export function createPhone({capture,onClose,onMap,onOpen,look,clock}){
  const root=$('phone');root.innerHTML=`<div class="phone-shell"><div class="phone-notch"></div><div class="phone-status"><span id="phoneTime">00:00</span><span>◉　▮▮▮　100%</span></div><div class="phone-nav"><button data-phone="back" aria-label="رجوع">‹</button><strong id="phoneTitle">الهاتف</strong><button data-phone="close" aria-label="إغلاق الهاتف" data-shortcut="Esc" title="إغلاق الهاتف (Esc أو N)">×</button></div><main id="phoneContent"></main><div class="phone-bottom"><button data-phone="home" aria-label="الشاشة الرئيسية"><i></i></button></div><div id="phoneToast" role="status" hidden></div></div>`
  const content=$('phoneContent'),title=$('phoneTitle'),db=fileStore(),state=loadPhoneState(localStorage);let screen='home',chat='saved',photoId='',docId='',page=1,entries=[],urls=[],selectedPhoto='',calcValue='0',calcA=null,calcOp='',timer,revision=0,drag=null;
  function keep(){savePhoneState(localStorage,state)}
@@ -15,7 +15,7 @@ export function createPhone({capture,onClose,onMap,onOpen,look}){
  function photos(){return entries.filter(x=>x.kind==='photo'||x.blob.type.startsWith('image/'))}
  const top=(head,sub='')=>`<div class="phone-heading"><h2>${head}</h2>${sub?`<p>${sub}</p>`:''}</div>`;
  const row=(icon,label,sub,action,extra='')=>`<button class="phone-row" data-phone="${action}" ${extra}><span class="phone-row-icon">${icon}</span><span><b>${escape(label)}</b><small>${escape(sub)}</small></span><span class="phone-chevron">›</span></button>`
- function updateTime(){const d=new Date();$('phoneTime').textContent=d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});}
+ function updateTime(){const d=new Date();$('phoneTime').textContent=clock?.()??d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});}
  function nav(next){screen=next;render()}
  async function render(){const v=++revision;clearUrls();if(['gallery','photo','files','document','instagram'].includes(screen)){try{entries=await db.list()}catch{toast('تعذر تحميل التخزين المحلي')}if(v!==revision)return}title.textContent=screen==='chat'?chatNames[chat]:names[screen]||'الهاتف';content.className='phone-screen '+screen;content.scrollTop=0;
   if(screen==='home'){const date=new Date().toLocaleDateString('ar-IQ',{weekday:'long',day:'numeric',month:'long'});content.innerHTML=`<div class="phone-wall"><div class="phone-home-head"><small>UOT · CAMPUS PHONE</small><h2>${escape(new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}))}</h2><p>${escape(date)}</p><div class="phone-widget"><span>🎓</span><div><b>يومك بالجامعة</b><small>صورك وملازمك ومحادثاتك التجريبية</small></div></div></div><div class="phone-apps">${appList.map(([id,icon,label,cls])=>`<button data-phone="app:${id}" class="phone-app"><i class="${cls}">${icon}</i><span>${label}</span></button>`).join('')}</div><div class="phone-dock">${appList.slice(0,4).map(([id,icon,label,cls])=>`<button data-phone="app:${id}" aria-label="${label}"><i class="${cls}">${icon}</i></button>`).join('')}</div></div>`}
@@ -51,5 +51,5 @@ export function createPhone({capture,onClose,onMap,onOpen,look}){
  root.addEventListener('pointerdown',e=>{if(!e.target.closest('#phonePreview'))return;drag={id:e.pointerId,x:e.clientX,y:e.clientY};e.target.setPointerCapture?.(e.pointerId)});
  root.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id)return;look?.(e.clientX-drag.x,e.clientY-drag.y);drag.x=e.clientX;drag.y=e.clientY;refreshPreview()});for(const type of ['pointerup','pointercancel','lostpointercapture'])root.addEventListener(type,()=>drag=null);
  window.addEventListener('keydown',e=>{if(root.hidden)return;e.stopImmediatePropagation();if(e.code==='Escape'||(e.code==='KeyN'&&!e.target?.closest?.('input,textarea,select,[contenteditable=true]'))){e.preventDefault();close()}},true);
- return {open,close, get active(){return !root.hidden}};
+ return {open,close,setTime(label){if(!root.hidden&&$('phoneTime').textContent!==label)$('phoneTime').textContent=label}, get active(){return !root.hidden}};
 }

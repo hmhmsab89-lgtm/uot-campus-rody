@@ -51,13 +51,13 @@ export function skyDome(scene){
   })
   clouds.wrapS=clouds.wrapT=T.MirroredRepeatWrapping
   const sky=new T.Mesh(new T.SphereGeometry(186,32,16),new T.ShaderMaterial({
-    uniforms:{clouds:{value:clouds}},side:T.BackSide,depthWrite:false,depthTest:true,
+    uniforms:{clouds:{value:clouds},night:{value:0},twilight:{value:0}},side:T.BackSide,depthWrite:false,depthTest:true,
     vertexShader:`varying vec3 dir;
       void main(){
         dir=position;
         gl_Position=(projectionMatrix * vec4(mat3(viewMatrix)*dir,1.)).xyww;
       }`,
-    fragmentShader:`varying vec3 dir;uniform sampler2D clouds;
+    fragmentShader:`varying vec3 dir;uniform sampler2D clouds;uniform float night;uniform float twilight;
       void main(){
         vec3 d=normalize(dir);
         vec3 c=mix(vec3(.97,.873,.728),vec3(.117,.398,.775),smoothstep(-.05,.53,d.y));
@@ -67,6 +67,15 @@ export function skyDome(scene){
         c=mix(c,vec3(.98,.976,.94),wisps*.53);
         float k=max(0.,dot(d,normalize(vec3(.59,1.,.65))));
         c+=vec3(1.,.78,.5)*(.47*pow(k,10.)+1.6*pow(k,1250.));
+        c=mix(c,vec3(.88,.32,.15),twilight*.38*(1.-smoothstep(0.,.55,d.y)));
+        vec3 n=mix(vec3(.045,.075,.125),vec3(.005,.011,.034),smoothstep(-.05,.8,d.y));
+        n+=wisps*vec3(.04,.052,.08);
+        vec2 cell=vec2(atan(d.z,d.x),asin(clamp(d.y,-1.,1.)))*130.;
+        float rnd=fract(sin(dot(floor(cell),vec2(12.9898,78.233)))*43758.5453);
+        n+=vec3(.36,.44,.66)*step(.982,rnd)*(1.-smoothstep(.06,.23,length(fract(cell)-.5)))*smoothstep(.08,.28,d.y);
+        float moon=max(0.,dot(d,normalize(vec3(-.55,.8,-.2))));
+        n+=vec3(.57,.70,.93)*(.12*pow(moon,90.)+.82*smoothstep(.99965,.99986,moon));
+        c=mix(c,n,night);
         gl_FragColor=vec4(c,1.);
         #include <colorspace_fragment>
       }`
@@ -74,4 +83,5 @@ export function skyDome(scene){
   sky.renderOrder=9
   sky.frustumCulled=false
   scene.add(sky)
+  return sky
 }

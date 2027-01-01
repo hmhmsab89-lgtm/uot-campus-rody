@@ -159,3 +159,5 @@ progress{width:200px;height:5px;accent-color:var(--gold)}
 
 /* Touch mode uses independent drag and stick streams, even on hybrid phones. */
 body.playing.touch-walking #touch{display:block!important}body.touch-walking #game{touch-action:none;cursor:default}body.touch-walking #dragTip{display:none!important}#stick,#run,#jump{touch-action:none;-webkit-user-select:none;user-select:none}#touch{pointer-events:none}#touch button,#stick{pointer-events:auto}
+
+#campusTime{font:700 11px/1.1 system-ui,sans-serif;letter-spacing:0;color:#fff3bd;white-space:nowrap;text-shadow:0 1px 4px #111;display:inline-block;margin-inline-start:3px}

@@ -118,6 +118,7 @@ export function college(scene,solid,m){
   const rail=0x484039, offwhite=0xebe6da, silver=0xbdb9b0
   const tiles=[0,1,2].map(i=>limestone(m,i));for(const material of tiles)material.userData.limestoneFacade=true
   const darkGlass=glazing(false),frosted=glazing(true)
+  for(const mat of [darkGlass,frosted]){mat.emissive.set(0xffdda3);mat.emissiveMap=mat.map;mat.emissiveIntensity=.03}
   const mesh=grille(true),bars=grille(false)
   const vents=mapped(surface(240,150,(g,w,h)=>{
     g.fillStyle='#e0ddd4';g.fillRect(0,0,w,h)
@@ -472,5 +473,9 @@ export function college(scene,solid,m){
   origin()
   solid(-3.57,23.6,2.16,6.08)
   done()
-  return {glass,doors}
+  return {glass,doors,setNight(n){
+    // Existing decorative fixtures brighten in the fictional nighttime scene.
+    lamp.intensity=4+28*n;innerLamp.intensity=2+14*n;wash.opacity=.14+.86*n
+    darkGlass.emissiveIntensity=.03+.83*n;frosted.emissiveIntensity=.03+.57*n
+  }}
 }
