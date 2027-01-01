@@ -1,3 +1,4 @@
+import {classroomKey,screenPayload,MAX_SCREEN_PACKET} from './screen-rules.mjs'
 import {nearVirtual,nearVirtualMusician,validEmote} from './social-rules.mjs'
 import {FOOTBALL,insideFootball,footballSpawn,teamChoice,freshFootball,footballMembers,reconcileFootball,advanceFootball,touchFootball} from './football-rules.mjs'
 // Social game rooms: no GPS, account database, recordings or message storage.
@@ -108,6 +109,44 @@ export class CampusRoom {
    this.sportPublish(state,now,undefined,before&&state.rev===before.rev?ws:null)
   }
  }
+ screenHost(key,except){
+  if(!key)return null
+  for(const socket of this.sockets()){if(socket===except)continue;const p=socket.deserializeAttachment();if(p?.name&&p.screen?.room===key&&classroomKey(p.pos)===key)return {socket,p}}
+  return null
+ }
+ screenBroadcast(key,state){
+  for(const socket of this.sockets()){const p=socket.deserializeAttachment();if(p?.name&&classroomKey(p.pos)===key)this.send(socket,{type:'screen',room:key,state,serverNow:Date.now()})}
+ }
+ syncScreen(socket,p){
+  const key=classroomKey(p.pos);if(!key)return
+  const host=this.screenHost(key)
+  if(!host){this.send(socket,{type:'screen',room:key,state:null,serverNow:Date.now()});return}
+  if(host.p.screen.kind==='pdf')this.send(host.socket,{type:'screen-resend',room:key})
+  else this.send(socket,{type:'screen',room:key,state:host.p.screen,serverNow:Date.now()})
+ }
+ screenTransition(socket,p,previous){
+  const before=classroomKey(previous),after=classroomKey(p.pos)
+  if(before===after)return
+  if(p.screen){const key=p.screen.room;delete p.screen;socket.serializeAttachment(p);this.screenBroadcast(key,null)}
+  if(after)this.syncScreen(socket,p)
+ }
+ screenMessage(socket,p,m,now){
+  const key=classroomKey(p.pos)
+  if(m.type==='screen-stop'){
+   if(p.screen){const room=p.screen.room;delete p.screen;socket.serializeAttachment(p);this.screenBroadcast(room,null)}return
+  }
+  if(!key)return
+  if(m.type==='screen-request'){if(now-(p.screenRequestAt||0)<650)return;p.screenRequestAt=now;socket.serializeAttachment(p);this.syncScreen(socket,p);return}
+  const media=screenPayload(m);if(!media)return
+  if(now-(p.screenAt||0)<450)return
+  const existing=this.screenHost(key)
+  if(existing&&existing.p.id!==p.id){this.send(socket,{type:'screen-denied',message:'الشاشة مستخدمة حالياً من لاعب آخر'});return}
+  // Only metadata is retained in the socket attachment. PDF images are ephemeral relay messages.
+  const {image,...meta}=media
+  p.screenAt=now;p.screen={...meta,owner:p.id,room:key,at:now}
+  socket.serializeAttachment(p)
+  this.screenBroadcast(key,image?{...p.screen,image}:p.screen)
+ }
  peers(except){return this.sockets().filter(s=>s!==except).map(s=>s.deserializeAttachment()).filter(p=>p?.name)}
  send(ws,data){try{ws.send(JSON.stringify(data))}catch{}}
  broadcast(data,except){for(const ws of this.sockets())if(ws!==except&&ws.deserializeAttachment()?.name)this.send(ws,data)}
@@ -160,9 +199,10 @@ export class CampusRoom {
  }
  webSocketMessage(ws,raw){
   const p=ws.deserializeAttachment()
-  if(!p||typeof raw!=='string'||raw.length>MAX_LEN){ws.close(1008,'Invalid message');return}
+  if(!p||typeof raw!=='string'||raw.length>MAX_SCREEN_PACKET){ws.close(1008,'Invalid message');return}
   let m;try{m=JSON.parse(raw)}catch{return}
   if(!m||typeof m!=='object')return
+  if(raw.length>MAX_LEN&&!(m.type==='screen-share'&&m.kind==='pdf')){ws.close(1008,'Invalid message');return}
   const now=Date.now()
   if(!p.name){
    if(m.type!=='join'||now-p.at>30000){ws.close(1008,'Join required');return}
@@ -175,6 +215,7 @@ export class CampusRoom {
   if(now-p.rateAt>=1000){p.rateAt=now;p.rate=0}
   if(m.type==='signal'&&!p.voice)return
   if(m.type!=='signal'&&++p.rate>40){ws.serializeAttachment(p);return}
+  if(['screen-share','screen-stop','screen-request'].includes(m.type)){this.screenMessage(ws,p,m,now);return}
   if(['football-watch','football-team','football-restart','football-poll'].includes(m.type)){this.sportMessage(ws,p,m,now);return}
   if(m.type==='seat'){
    if(m.occupy===true&&p.seatAt&&now-p.seatAt<500)return
@@ -221,12 +262,12 @@ export class CampusRoom {
      this.sportPublish(state,now);return
     }
     if(now<state.kickoffUntil)return
-    p.moveAt=now;p.pos=pos;ws.serializeAttachment(p);this.broadcast({type:'move',id:p.id,pos},ws)
+    p.moveAt=now;p.pos=pos;ws.serializeAttachment(p);this.broadcast({type:'move',id:p.id,pos},ws);this.screenTransition(ws,p,previous)
     const contact=touchFootball(state,p,previous,now,(now-previousAt)/1000)
     if(contact){p.footballContactAt=now;ws.serializeAttachment(p);this.sportPublish(contact,now)}
     else if(state.phase==='finished'&&this.football?.phase!=='finished')this.sportPublish(state,now)
    }else{
-    p.moveAt=now;p.pos=pos;ws.serializeAttachment(p);this.broadcast({type:'move',id:p.id,pos},ws)
+    p.moveAt=now;p.pos=pos;ws.serializeAttachment(p);this.broadcast({type:'move',id:p.id,pos},ws);this.screenTransition(ws,p,previous)
    }
    return
   }
@@ -255,6 +296,6 @@ export class CampusRoom {
   if(m.type==='ping')this.send(ws,{type:'pong'})
   ws.serializeAttachment(p)
  }
- webSocketClose(ws){const p=ws.deserializeAttachment();if(p?.name){this.broadcast({type:'leave',id:p.id},ws);if(p.seated)this.broadcast({type:'seat',holder:null},ws);if(p.footballWatch){const now=Date.now();let state=reconcileFootball(this.sportState(now),footballMembers(this.peers(ws)),now);if(!this.peers(ws).some(x=>x.footballWatch))state={...freshFootball(now),rev:state.rev+1};this.sportPublish(state,now,ws)}}try{ws.close()}catch{}}
+ webSocketClose(ws){const p=ws.deserializeAttachment();if(p?.name){if(p.screen){const key=p.screen.room;delete p.screen;ws.serializeAttachment(p);this.screenBroadcast(key,null)}this.broadcast({type:'leave',id:p.id},ws);if(p.seated)this.broadcast({type:'seat',holder:null},ws);if(p.footballWatch){const now=Date.now();let state=reconcileFootball(this.sportState(now),footballMembers(this.peers(ws)),now);if(!this.peers(ws).some(x=>x.footballWatch))state={...freshFootball(now),rev:state.rev+1};this.sportPublish(state,now,ws)}}try{ws.close()}catch{}}
  webSocketError(ws){this.webSocketClose(ws)}
 }
