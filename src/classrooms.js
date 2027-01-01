@@ -73,14 +73,14 @@ export function lessonBoard(unit,materials,room){
     g.beginPath();g.moveTo(-106,168);g.quadraticCurveTo(-22,173,105,165);g.stroke()
   })
   const k=kit(unit,materials)
-  k.face(0,2.085,-4.76,4.707,1.652,panel)
+  k.face(0,2.085,-4.76,5.30,1.87,panel)
   k.done()
   let display=null,texture=null,boardCanvas=null
   function show(source){
     if(!display){
       boardCanvas=document.createElement('canvas');boardCanvas.width=1280;boardCanvas.height=450
       texture=new T.CanvasTexture(boardCanvas);texture.colorSpace=T.SRGBColorSpace
-      display=new T.Mesh(new T.PlaneGeometry(4.707,1.652),new T.MeshBasicMaterial({map:texture,toneMapped:false}))
+      display=new T.Mesh(new T.PlaneGeometry(5.30,1.87),new T.MeshBasicMaterial({map:texture,toneMapped:false}))
       display.position.set(0,2.085,-4.747);unit.add(display)
     }
     const g=boardCanvas.getContext('2d'),w=boardCanvas.width,h=boardCanvas.height
@@ -202,10 +202,10 @@ function classroomShell(k,m,solid,type){
   })
   box(3.53,1.793,-4.818,1.361,1.144,.1,steel)
   face(3.53,1.793,-4.76,1.298,1.082,notice)
-  box(0,2.085,-4.821,4.79,1.73,.102,steel,m.metal)
-  box(0,1.222,-4.705,4.79,.038,.143,chrome,m.metal)
-  box(.91,1.265,-4.697,.142,.054,.065,0x4a6273)
-  for(let i=0;i<3;i++)box(.54-i*.186,1.26,-4.687,.15,.022,.022,[0x3b5272,0x9f2b28,ink][i])
+  box(0,2.085,-4.821,5.39,1.96,.102,steel,m.metal)
+  box(0,1.105,-4.705,5.39,.038,.143,chrome,m.metal)
+  box(.91,1.145,-4.697,.142,.054,.065,0x4a6273)
+  for(let i=0;i<3;i++)box(.54-i*.186,1.14,-4.687,.15,.022,.022,[0x3b5272,0x9f2b28,ink][i])
   box(.01,2.951,-.82,.058,.89,.066,ink)
   box(0,2.51,-.82,.33,.044,.21,ink)
   box(0,2.41,-.82,.43,.17,.314,0xf5f3eb)

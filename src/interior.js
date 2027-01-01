@@ -312,6 +312,6 @@ export function createInterior(materials,view){
     }
   }
   return {scene,floor,update,setNight(n){
-    ambient.intensity=2.24-.60*n;key.intensity=1.1-.45*n;fill.intensity=.62+.95*n
+    ambient.intensity=2.24+.18*n;key.intensity=1.1+.1*n;fill.intensity=.62+1.25*n
   }}
 }

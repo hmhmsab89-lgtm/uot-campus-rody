@@ -475,7 +475,7 @@ export function college(scene,solid,m){
   done()
   return {glass,doors,setNight(n){
     // Existing decorative fixtures brighten in the fictional nighttime scene.
-    lamp.intensity=4+28*n;innerLamp.intensity=2+14*n;wash.opacity=.14+.86*n
-    darkGlass.emissiveIntensity=.03+.83*n;frosted.emissiveIntensity=.03+.57*n
+    lamp.intensity=4+75*n;lamp.distance=8+10*n;innerLamp.intensity=2+42*n;innerLamp.distance=5+8*n;wash.opacity=.14+.86*n
+    darkGlass.emissiveIntensity=.03+3.0*n;frosted.emissiveIntensity=.03+2.1*n
   }}
 }

@@ -170,11 +170,12 @@ function interaction(){
       return {r,label:r.type==='registration'?'تحدّث مع موظفة التسجيل':'تحدّث مع موظف المالية'}
   }else if(player.z<r.z+4.22)return {r,label:(visited.has(r.id)?'مراجعة الدرس':'اجلس للمحاضرة')+' · '+r.id}
 }
-function smartClass(){
-  if(!active||dialog||!indoor()||football?.active)return null
+function currentSmartClass(){
+  if(!active||!indoor()||football?.active)return null
   const r=roomAt(player,floor);if(!r||r.office)return null
   return inside.floor(floor).units.find(u=>u.r===r&&u.board)||null
 }
+function smartClass(){return dialog?null:currentSmartClass()}
 function openSmartScreen(){
  const u=smartClass();if(!u||!smartScreen)return
  showPanel('smartScreen');smartScreen.open(u.board,u.r.name,u.r.id);renderOnce=true
@@ -417,7 +418,8 @@ function hud(){
     updateSocialActions();updateOnlineDuckActions()
     const action=interaction()
     const button=$('use')
-    $('smartOpen').hidden=!smartClass()
+    const classroom=smartClass();smartScreen?.updateClass(classroom);$('smartOpen').hidden=!classroom
+    $('smartOpenLabel').textContent=smartScreen?.hasShared?'🖥 مشاهدة العرض المشترك':'🖥 شاشة ذكية'
     if(button.hidden===!!action)button.hidden=!action
     if(action&&button.lastElementChild.textContent!==action.label)button.lastElementChild.textContent=action.label
     if(active&&!touchMode){
@@ -835,12 +837,15 @@ async function init(){
   Object.assign(sun.shadow.camera,{left:-48,right:48,top:52,bottom:-62,near:.3,far:145})
   sun.shadow.normalBias=.031;sun.shadow.bias=-.000125
   scene.add(sun,sun.target)
+  // Soft decorative nighttime fill, without additional shadow maps.
+  const nightFill=new T.DirectionalLight(0xffe3bb,0)
+  nightFill.position.set(-5,7,12);scene.add(nightFill)
   readOptions()
   setQuality()
   const textures=new Promise(resolve=>{T.DefaultLoadingManager.onLoad=resolve})
   const m=makeMaterials();materials=m
   building=college(scene,solid,m)
-  campusLighting=createCampusLighting({sky,sun,ambient,fog:scene.fog,building,materials:m,clock:$('campusTime'),onTime:t=>{inside?.setNight(t.night);phone?.setTime(t.label)}});campusLighting.update()
+  campusLighting=createCampusLighting({sky,sun,ambient,nightFill,fog:scene.fog,building,materials:m,clock:$('campusTime'),onTime:t=>{inside?.setNight(t.night);phone?.setTime(t.label)}});campusLighting.update()
   club=createClub({scene,blocks,solid,sound,player,notice,show:showPanel,close:()=>closePanel(),refresh:objective,multiplayer:()=>multiplayer,canHear:()=>!indoor(),openInstrument:openLiveInstrument})
   animateSite=site(scene,solid,m)
   footballDoor=createFootballDoor(scene)
@@ -893,7 +898,7 @@ async function init(){
     return {data,image}
    }});
   $('locationMarkerOpen').onclick=openLocationMarker;
-  smartScreen=createSmartScreen()
+  smartScreen=createSmartScreen({send:payload=>multiplayer?.sendScreen(payload),self:()=>multiplayer?.selfId,connected:()=>!!multiplayer?.connected,current:currentSmartClass})
   phone=createPhone({
    clock:()=>campusTime().label,
    onOpen(){showPanel('phone');renderOnce=true},
@@ -905,7 +910,7 @@ async function init(){
   $('phoneOpen').onclick=()=>{if(ready&&!arcade?.active&&!dialog&&!pranks.game.ending)phone.open()};
   football=createFootballArena({world:scene,player,camera,send:payload=>multiplayer?.sendFootball(payload),notice,onExit:()=>exitFootball(),selfId:()=>multiplayer?.selfId,playSound:(...args)=>sound.sportEffect(...args),audible:()=>active&&!dialog&&!indoor()&&!muted,footstepMotion:(...args)=>sound.footstepMotion(...args)})
   multiplayer=createMultiplayer({
-    show:showPanel,close:closePanel,notice,onFootball:m=>football.receive(m),onPiano:(enabled,state,serverNow)=>club.setShared(enabled,state,serverNow),onSeat:setPianoSeat,onPianoNote:(note,on,velocity)=>club.hearNote(note,on,velocity),onGesture:(kind,name,toMe)=>{if(kind==='clap')sound.clap();else if(toMe)notice(name+' يحيّيك 👋')},
+    show:showPanel,close:closePanel,notice,onScreen:m=>smartScreen?.receive(m),onFootball:m=>football.receive(m),onPiano:(enabled,state,serverNow)=>club.setShared(enabled,state,serverNow),onSeat:setPianoSeat,onPianoNote:(note,on,velocity)=>club.hearNote(note,on,velocity),onGesture:(kind,name,toMe)=>{if(kind==='clap')sound.clap();else if(toMe)notice(name+' يحيّيك 👋')},
     getState(){if(!ready||!active||arcade?.active)return null;return {x:player.x,y:player.ground+player.jump,z:player.z,yaw:player.yaw,zone:football?.active?FOOTBALL.zone:floor??-1,phone:dialog==='phone'&&phone?.active===true}},
     onJoin(slot){onlineDuckMode=false;onlineDucks.reset();pranks.game.clear();pranks.game.equip(null);warp(0);const angle=slot*2.399963;const distance=slot?Math.min(.72,.16*Math.sqrt(slot)):0;player.x+=Math.cos(angle)*distance;player.z+=Math.sin(angle)*distance;eye(0,0);if(!active)play(false,false);notice('أنت متصل بالحرم الافتراضي · افتح أونلاين للشات')}
   })
