@@ -74,3 +74,15 @@ body.football #loungeFullWatch{display:none!important}
 body.lounge-watch:not(.lounge-full)::after{display:none}
 #lectureViewer.seat-view #lectureViewerRotate,#lectureViewer.seat-view #lectureViewerBack,#lectureViewer.seat-view #lectureWaiting{display:none!important}
 #lectureViewerSound.needs-tap{background:#3f682d;border-color:#a1e28a}
+
+/* Fit the entire media frame to the virtual board, without changing game fullscreen.
+   The native 16:9 YouTube player is scaled as a whole (not clipped or covered).
+   The mini preview, seat viewer and PDF keep their existing sizing. */
+#worldVideoLayer.board-fill:not(.viewer):not(.mini) #worldVideoSurface iframe{
+ width:602.666667px;height:339px;transform:scaleX(1.592920354);transform-origin:left center
+}
+#worldVideoLayer.board-fill:not(.viewer):not(.mini) #worldVideoSurface .lecture-video{object-fit:fill}
+#smartBoardFill{pointer-events:auto;min-height:35px;display:flex;gap:7px;align-items:center;padding:6px 11px;background:#15343fef;color:#e2fffa;border:1px solid #82d9d0;font-weight:700;border-radius:9px;font-size:12px;touch-action:manipulation}
+#smartBoardFill kbd{font:700 11px/1 system-ui;border:1px solid #8fd4cc;border-radius:4px;padding:4px}
+#smartBoardFill[aria-pressed=true]{background:#24554f}
+#smartBoardFill[hidden],body.football #smartBoardFill{display:none!important}

@@ -48,8 +48,8 @@ export function createSmartScreen({send=()=>false,self=()=>null,connected=()=>fa
  let activeClass=null,shared=null,sharedBoard=null,sharedImage=null,sharing=false,lastPage=null,queued=null,sendTimer=null,lastSend=0
  let player=null,videoId=null,videoGen=0,serverDelta=0,videoTimer=null
  let pdfView=defaultPdfView(),viewRect=null,viewTimer=null,sharpTimer=null,sharpTask=null,sharpRev=0;const pdfFingers=new Map()
- const worldLayer=$('worldVideoLayer'),worldSurface=$('worldVideoSurface'),soundButton=$('smartWorldSound')
- let worldPlayer=null,worldId=null,worldGen=0,worldVisible=false,worldMuted=true,worldSyncAt=0,worldFailedId=null,worldPdf=null,worldPdfSource=null,worldPdfVersion=-1,lectureStream=null,lectureVideo=null,lectureLocal=false,lectureMuted=true,lectureNeedsTap=false,viewer=false,cleanSeat=false,viewerRotated=false,lectureContext=null,lectureSource=null,lectureGain=null,lectureGraphStream=null
+ const worldLayer=$('worldVideoLayer'),worldSurface=$('worldVideoSurface'),soundButton=$('smartWorldSound'),fillButton=$('smartBoardFill')
+ let boardFill=true,worldPlayer=null,worldId=null,worldGen=0,worldVisible=false,worldMuted=false,worldNeedsTap=false,worldAudioRetryAt=0,worldSyncAt=0,worldFailedId=null,worldPdf=null,worldPdfSource=null,worldPdfVersion=-1,lectureStream=null,lectureVideo=null,lectureLocal=false,lectureMuted=true,lectureNeedsTap=false,viewer=false,cleanSeat=false,viewerRotated=false,lectureContext=null,lectureSource=null,lectureGain=null,lectureGraphStream=null
  const info=text=>status.textContent=text
  const isRemote=()=>!!shared&&shared.owner!==self()
  const sharedTime=s=>Math.max(0,(s.seconds||0)+(s.playing?Math.max(0,Date.now()+serverDelta-s.at)/1000:0))
@@ -236,8 +236,9 @@ export function createSmartScreen({send=()=>false,self=()=>null,connected=()=>fa
  function worldStop(resetAudio=false){
   clearLectureGraph();++worldGen
   try{worldPlayer?.destroy()}catch{}
-  worldPlayer=null;worldId=null;lectureVideo=null;worldPdf=null;worldPdfSource=null;worldPdfVersion=-1;worldVisible=false;worldLayer.hidden=true;worldLayer.classList.remove('mini');worldLayer.style.clipPath='none';worldSurface.style.clipPath='none';worldSurface.style.transformOrigin='0 0';soundButton.hidden=true;soundButton.disabled=false;worldSurface.replaceChildren()
-  if(resetAudio){worldMuted=true;worldFailedId=null}
+  worldPlayer=null;worldId=null;lectureVideo=null;worldPdf=null;worldPdfSource=null;worldPdfVersion=-1;worldVisible=false;worldLayer.hidden=true;worldLayer.classList.remove('mini');worldLayer.style.clipPath='none';worldSurface.style.clipPath='none';worldSurface.style.transformOrigin='0 0';soundButton.hidden=true;soundButton.disabled=false;fillButton.hidden=true;worldSurface.replaceChildren()
+  worldNeedsTap=false;worldAudioRetryAt=0
+  if(resetAudio){worldMuted=false;worldFailedId=null}
  }
  function worldSync(force=false){
   if(!worldVisible||!worldPlayer||shared?.kind!=='youtube')return
@@ -251,16 +252,20 @@ export function createSmartScreen({send=()=>false,self=()=>null,connected=()=>fa
   worldStop();worldId=state.videoId;worldVisible=true;const gen=worldGen
   const frame=document.createElement('iframe');frame.title='الفيديو المعروض على شاشة القاعة';frame.referrerPolicy='strict-origin-when-cross-origin'
   frame.allow='autoplay; encrypted-media; picture-in-picture';frame.tabIndex=-1
-  // Autoplay is muted by default; each viewer can enable audio with 7 or the sound button.
-  frame.src=youtubeEmbed(state.videoId)+'&enablejsapi=1&origin='+encodeURIComponent(location.origin)+'&controls=0&disablekb=1&fs=0&mute=1&start='+Math.floor(sharedTime(state))+(state.playing?'&autoplay=1':'')
+  // Request audible playback by default. Fall back to muted playback if the browser blocks autoplay.
+  frame.src=youtubeEmbed(state.videoId)+'&enablejsapi=1&origin='+encodeURIComponent(location.origin)+'&controls=0&disablekb=1&fs=0&mute='+(worldMuted?'1':'0')+'&start='+Math.floor(sharedTime(state))+(state.playing?'&autoplay=1':'')
   worldSurface.append(frame)
   loadYouTubeAPI().then(YT=>{
    if(gen!==worldGen||!frame.isConnected)return
    worldPlayer=new YT.Player(frame,{events:{onReady(){
     if(gen!==worldGen)return
-    try{if(worldMuted)worldPlayer.mute();else worldPlayer.unMute()}catch{}
+    try{if(worldMuted||worldNeedsTap)worldPlayer.mute();else worldPlayer.unMute()}catch{}
     if(worldVisible)worldSync(true);else try{worldPlayer.pauseVideo()}catch{}
-   },onStateChange(e){if(gen!==worldGen||e.data!==0||shared?.kind!=='youtube')return
+   },onAutoplayBlocked(){
+     if(gen!==worldGen||worldMuted||worldNeedsTap||!worldPlayer)return
+     worldNeedsTap=true;try{worldPlayer.mute();if(shared?.playing)worldPlayer.playVideo()}catch{}
+     worldAudioStatus()
+    },onStateChange(e){if(gen!==worldGen||e.data!==0||shared?.kind!=='youtube')return
      try{const d=worldPlayer.getDuration();if(d>0&&sharedTime(shared)>=d-1)send({type:'screen-stop'})}catch{}
     },onError(){if(gen===worldGen){worldFailedId=worldId;worldStop()}}}})
   }).catch(()=>{})
@@ -315,6 +320,13 @@ export function createSmartScreen({send=()=>false,self=()=>null,connected=()=>fa
   $('lectureViewerSound').textContent=muted?'🔊':'🔇'
   $('lectureViewerSound').classList.toggle('needs-tap',muted)
  }
+ function boardFillStatus(available){
+  fillButton.hidden=!available
+  fillButton.setAttribute('aria-pressed',String(boardFill))
+  $('smartBoardFillLabel').textContent=boardFill?'▣ الحجم الأصلي':'⛶ ملء شاشة العرض'
+  worldLayer.classList.toggle('board-fill',available&&boardFill)
+ }
+ function toggleBoardFill(){if(fillButton.hidden)return false;boardFill=!boardFill;boardFillStatus(true);return boardFill}
  function applyProjection(projection,matrix){
   if(viewer){
    worldLayer.hidden=false;worldLayer.classList.toggle('mini',false)
@@ -343,7 +355,7 @@ export function createSmartScreen({send=()=>false,self=()=>null,connected=()=>fa
    }
    applyProjection(projection,matrix)
    const audio=hasLectureAudio();configureLectureSound()
-   soundButton.hidden=lectureLocal;soundButton.disabled=!audio
+   boardFillStatus(true);soundButton.hidden=lectureLocal;soundButton.disabled=!audio
    $('smartWorldSoundLabel').textContent=audio?(lectureMuted||lectureNeedsTap?'🔊 صوت المحاضر':'🔇 كتم المحاضر'):'المحاضر لم يشارك صوتاً'
    viewerSound(audio,lectureMuted||lectureNeedsTap);return
   }
@@ -359,7 +371,7 @@ export function createSmartScreen({send=()=>false,self=()=>null,connected=()=>fa
    if(worldPdfSource!==pdfSource||worldPdfVersion!==version){
     worldPdf.width=pdfSource.width;worldPdf.height=pdfSource.height;worldPdf.getContext('2d').drawImage(pdfSource,0,0);worldPdfSource=pdfSource;worldPdfVersion=version
    }
-   applyProjection(projection,matrix);soundButton.hidden=true;return
+   applyProjection(projection,matrix);boardFillStatus(false);soundButton.hidden=true;return
   }
   const video=hereShared?.kind==='youtube'&&hereShared.videoId!==worldFailedId
   if(!video){if(worldId||worldPdf)worldStop();return}
@@ -367,10 +379,28 @@ export function createSmartScreen({send=()=>false,self=()=>null,connected=()=>fa
   if(worldId!==hereShared.videoId)startWorldVideo(hereShared)
   const returning=!worldVisible
   worldVisible=true;applyProjection(projection,matrix)
-  soundButton.hidden=false;viewerSound(true,worldMuted);$('smartWorldSoundLabel').textContent=worldMuted?'🔊 صوت الشاشة':'🔇 كتم الشاشة'
+  boardFillStatus(true);soundButton.hidden=false;worldAudioStatus()
   if(returning||Date.now()-worldSyncAt>1400){worldSyncAt=Date.now();worldSync(returning)}
  }
  document.addEventListener?.('visibilitychange',()=>{if(document.hidden&&(worldId||worldPdf||lectureVideo))worldStop()})
+ function worldAudioStatus(){
+  const muted=worldMuted||worldNeedsTap
+  viewerSound(true,muted)
+  $('smartWorldSoundLabel').textContent=muted?'🔊 صوت الشاشة':'🔇 كتم الشاشة'
+ }
+ function retryWorldAudio(){
+  if(!worldVisible||!worldPlayer||!worldNeedsTap||worldMuted||document.hidden||!root.hidden)return
+  worldNeedsTap=false
+  try{worldPlayer.unMute();worldSync(true);if(shared?.playing)worldPlayer.playVideo()}catch{worldNeedsTap=true}
+  worldAudioStatus()
+ }
+ // Respect browser autoplay rules: retry only on a real interaction in this game.
+ function unlockWorldAudio(e){
+  if(!e.isTrusted||e.repeat||e.code==='Digit7'||e.code==='Numpad7'||e.target?.closest?.('#smartWorldSound,#lectureViewerSound,input,textarea,select,[contenteditable=true]'))return
+  if(worldNeedsTap&&Date.now()-worldAudioRetryAt>1000){worldAudioRetryAt=Date.now();retryWorldAudio()}
+ }
+ document.addEventListener?.('pointerup',unlockWorldAudio)
+ document.addEventListener?.('keydown',unlockWorldAudio)
  function toggleWorldSound(){
   if(lectureVideo&&hasLectureAudio()){
    lectureMuted=!(lectureMuted||lectureNeedsTap);lectureNeedsTap=false
@@ -378,7 +408,7 @@ export function createSmartScreen({send=()=>false,self=()=>null,connected=()=>fa
    configureLectureSound(true);viewerSound(true,lectureMuted||lectureNeedsTap);return true
   }
   if(!worldVisible||!worldPlayer)return false
-  try{worldMuted=!worldMuted;if(worldMuted)worldPlayer.mute();else{worldPlayer.unMute();worldSync(true)}$('smartWorldSoundLabel').textContent=worldMuted?'🔊 صوت الشاشة':'🔇 كتم الشاشة';return true}catch{return false}
+  try{worldMuted=!(worldMuted||worldNeedsTap);worldNeedsTap=false;if(worldMuted)worldPlayer.mute();else{worldPlayer.unMute();worldSync(true);if(shared?.playing)worldPlayer.playVideo()}worldAudioStatus();return true}catch{return false}
  }
  function showRemotePDF(){
   if(!sharedImage||!shared||shared.kind!=='pdf')return
@@ -464,5 +494,5 @@ export function createSmartScreen({send=()=>false,self=()=>null,connected=()=>fa
   else setMode(mode)
   $('smartTitle').textContent='شاشة القاعة · '+name;buttons()
  }
- return {open,close(){if(sharing&&mode==='youtube'&&player)hostVideoState();videoStop()},receive,updateClass,frame,setLectureStream,setViewer,rotateViewer,primeLectureAudio,releaseLectureAudio,hideWorld(){worldStop()},toggleWorldSound,get hasShared(){return !!shared},get hasPresentation(){const u=current(),id=u?String(u.r.id):null;return !!id&&((id==='G02'&&!!lectureStream)||!!(shared&&String(shared.room??id)===id)||!!(room===id&&lastPage?.canvas))},get active(){return !root.hidden}}
+ return {open,close(){if(sharing&&mode==='youtube'&&player)hostVideoState();videoStop()},receive,updateClass,frame,setLectureStream,setViewer,rotateViewer,primeLectureAudio,releaseLectureAudio,hideWorld(){worldStop()},toggleWorldSound,toggleBoardFill,get hasShared(){return !!shared},get hasPresentation(){const u=current(),id=u?String(u.r.id):null;return !!id&&((id==='G02'&&!!lectureStream)||!!(shared&&String(shared.room??id)===id)||!!(room===id&&lastPage?.canvas))},get active(){return !root.hidden}}
 }
