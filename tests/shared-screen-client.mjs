@@ -69,7 +69,31 @@ assert.equal(lecture.srcObject,fakeStream);assert.equal(lecture.muted,false)
 assert.equal(document.getElementById('lectureViewerSound').hidden,false)
 s.rotateViewer();s.frame({},500,800,true);assert.equal(document.getElementById('worldVideoSurface').children[0],lecture)
 s.toggleWorldSound();assert.equal(lecture.muted,true)
+s.setViewer('seat');s.frame({},800,500,true);assert.equal(document.getElementById('worldVideoSurface').children[0],lecture)
+assert(!document.getElementById('worldVideoLayer').classList.contains('viewer'))
+assert(document.getElementById('lectureViewer').classList.contains('seat-view'))
+assert(document.getElementById('worldVideoSurface').style.transform.includes('matrix3d'))
 s.setViewer(false);s.frame({},800,500,true);assert.equal(document.getElementById('worldVideoSurface').children[0],lecture)
 s.setLectureStream(fakeStream,true);s.frame({},800,500,true);assert.equal(document.getElementById('worldVideoSurface').children[0].muted,true)
 s.setLectureStream(null);s.setViewer(true);s.frame({},800,500,true);assert.equal(document.getElementById('lectureWaiting').hidden,false)
 s.setViewer(false);console.log('PASS: full-window viewer, rotation, same media, remote audio mute, local preview muted, waiting state')
+
+// A trusted seat click primes the Web Audio context before incoming media exists.
+let audioNode, gainNode, contextClosed=false
+globalThis.AudioContext=class{
+ constructor(){this.state='suspended';this.destination={}}
+ async resume(){this.state='running'}
+ createMediaStreamSource(stream){audioNode={stream,connect(){},disconnect(){this.disconnected=true}};return audioNode}
+ createGain(){gainNode={gain:{value:0},connect(){},disconnect(){this.disconnected=true}};return gainNode}
+ async close(){contextClosed=true;this.state='closed'}
+}
+s.primeLectureAudio();await Promise.resolve()
+s.setLectureStream(fakeStream,false);s.frame({},800,500,true)
+assert.equal(audioNode.stream,fakeStream);assert.equal(gainNode.gain.value,1)
+assert.equal(document.getElementById('worldVideoSurface').children[0].muted,true,'no duplicate audio')
+s.setViewer('seat');s.frame({},800,500,true)
+assert.equal(document.getElementById('lectureViewerSound').hidden,true)
+s.toggleWorldSound();assert.equal(gainNode.gain.value,0)
+s.toggleWorldSound();assert.equal(gainNode.gain.value,1)
+s.releaseLectureAudio();assert(contextClosed);assert(audioNode.disconnected&&gainNode.disconnected)
+console.log('PASS: separate clean-seat/full-window modes, pre-unlocked automatic lecture audio and mute/cleanup')

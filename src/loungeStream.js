@@ -21,7 +21,7 @@ export function createLoungeStream({send,self,peers,chair,connected,onStream,not
   const pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]})
   const p={pc,pending:[]};links.set(id,p)
   pc.onicecandidate=e=>{if(e.candidate&&links.get(id)===p)send({type:'lecture-signal',to:id,data:{kind:'ice',candidate:e.candidate.toJSON?.()??e.candidate}})}
-  pc.ontrack=e=>{if(links.get(id)!==p||!mayWatch()||id!==host)return;remote=e.streams[0]||remote||new MediaStream();if(!e.streams[0]&&!remote.getTracks().includes(e.track))remote.addTrack(e.track);onStream(remote,false)}
+  pc.ontrack=e=>{if(links.get(id)!==p||!mayWatch()||id!==host)return;if(!remote)remote=new MediaStream();const tracks=e.track?[e.track]:(e.streams?.[0]?.getTracks()||[]);for(const track of tracks)if(!remote.getTracks().includes(track))remote.addTrack(track);onStream(remote,false)}
   pc.onconnectionstatechange=()=>{if(['failed','closed'].includes(pc.connectionState)){closeLink(id);if(id===host&&host!==self())clearRemote();if(pc.connectionState==='failed')notice('اتصال العرض المباشر تعذّر عند أحد الطلاب.')}}
   return p
  }
@@ -74,7 +74,7 @@ export function createLoungeStream({send,self,peers,chair,connected,onStream,not
     await p.pc.setRemoteDescription({type:'offer',sdp:d.sdp});for(const candidate of p.pending.splice(0))await p.pc.addIceCandidate(candidate)
     const answer=await p.pc.createAnswer();await p.pc.setLocalDescription(answer)
     send({type:'lecture-signal',to:id,data:{kind:'answer',sdp:p.pc.localDescription.sdp}})
-   }else if(d.kind==='answer'&&lecturer){await p.pc.setRemoteDescription({type:'answer',sdp:d.sdp});for(const candidate of p.pending.splice(0))await p.pc.addIceCandidate(candidate)}
+   }else if(d.kind==='answer'&&lecturer){await p.pc.setRemoteDescription({type:'answer',sdp:d.sdp});for(const candidate of p.pending.splice(0))await p.pc.addIceCandidate(candidate);for(const sender of p.pc.getSenders?.()||[]){if(sender.track?.kind==='video'){try{const params=sender.getParameters();params.degradationPreference='maintain-resolution';if(params.encodings?.length)params.encodings[0].maxBitrate=6000000;await sender.setParameters(params)}catch{}}}}
   }catch{closeLink(id);notice('تعذّر إنشاء اتصال مشاركة الشاشة.')}
  }
  async function toggle(){
@@ -83,15 +83,15 @@ export function createLoungeStream({send,self,peers,chair,connected,onStream,not
   if(!navigator.mediaDevices?.getDisplayMedia||typeof RTCPeerConnection==='undefined'){notice('مشاركة الشاشة تتطلب متصفح حاسوبي يدعم اختيار الشاشة.');return}
   const seq=++generation;pending=true
   try{
-   const captured=await navigator.mediaDevices.getDisplayMedia({video:{width:{ideal:1280,max:1920},height:{ideal:720,max:1080},frameRate:{ideal:12,max:20}},audio:true})
+   const captured=await navigator.mediaDevices.getDisplayMedia({video:{width:{ideal:3840,max:3840},height:{ideal:2160,max:2160},frameRate:{ideal:24,max:30}},audio:true,systemAudio:'include',windowAudio:'window',selfBrowserSurface:'exclude'})
    if(seq!==generation||!canTeach()){captured.getTracks().forEach(t=>t.stop());return}
    if(!captured.getVideoTracks().length){captured.getTracks().forEach(t=>t.stop());return}
    local=captured;onStream(local,true)
-   for(const track of local.getVideoTracks())track.onended=()=>{stop();notice('توقفت مشاركة الشاشة')}
+   for(const track of local.getVideoTracks()){try{track.contentHint='detail'}catch{}track.onended=()=>{stop();notice('توقفت مشاركة الشاشة')}}
    if(!send({type:'lecture-stream',enabled:true})){stop(false);notice('انقطع اتصال الأونلاين');return}
    notice(captured.getAudioTracks().length?'تمت مشاركة الشاشة وصوت المصدر للطلاب.':'تمت مشاركة الشاشة فقط. اختر مشاركة الصوت من نافذة المتصفح إذا كان متاحاً.')
   }catch(e){if(seq===generation&&e?.name!=='NotAllowedError')notice('تعذّر اختيار الشاشة.')}
   finally{if(seq===generation)pending=false}
  }
- return {toggle,stop,reset,receive,reconcile,get sharing(){return !!local},get receiving(){return !!remote},get pending(){return pending}}
+ return {toggle,stop,reset,receive,reconcile,get sharing(){return !!local},get sharingAudio(){return !!local?.getAudioTracks().some(t=>t.readyState!=='ended')},get receiving(){return !!remote},get pending(){return pending}}
 }

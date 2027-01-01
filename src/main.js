@@ -71,7 +71,7 @@ let task=0,active=false,dialog=null,ready=false,elapsed=0,noticeTimer
 let seatedReturn=null,pianoSeated=false,liveInstrument,firstPersonGestures,lastEmote=-10000
 let renderer,scene,camera,building,traffic,animateSite,sun,guide,arcade,phone,locationMarker,markerFlight,multiplayer
 let campusLighting,lastLightAt=-1000,smartScreen,loungeStream
-let loungeSeatId=null,loungeReturn=null,loungeDoorOpen=true,loungeWatching=false
+let loungeSeatId=null,loungeReturn=null,loungeDoorOpen=true,loungeWatching=null
 let doorOpen=0,doorWasOpen=false,muted=false,quality='auto'
 let pixelScale=1,verticalFov=65,horizontalGain=1.25,verticalGain=.95,headBob=true
 let frames=0,sampleStart=0,slow=0,fast=0,lockPending=false,edgeTurn=0
@@ -162,10 +162,10 @@ function moveBetweenZones(lastX){
   club.stop();pranks.game.clear()
   objective()
 }
-function setLoungeWatch(enabled){
- const next=enabled===true&&!!loungeSeatId&&loungeSeatId!==LECTURER&&!dialog
+function setLoungeWatch(mode){
+ const next=(mode==='seat'||mode==='full')&&!!loungeSeatId&&loungeSeatId!==LECTURER&&!dialog?mode:null
  if(next===loungeWatching)return
- loungeWatching=next;document.body.classList.toggle('lounge-watch',next);clearKeys()
+ loungeWatching=next;document.body.classList.toggle('lounge-watch',!!next);document.body.classList.toggle('lounge-full',next==='full');clearKeys()
  smartScreen?.setViewer(next)
  if(next)releaseWalkLock()
  renderOnce=true
@@ -173,7 +173,7 @@ function setLoungeWatch(enabled){
 function setLoungeChair(id){
  if(id===loungeSeatId)return
  if(!id){
-  setLoungeWatch(false);if(loungeSeatId===LECTURER)loungeStream?.stop()
+  setLoungeWatch(false);smartScreen?.releaseLectureAudio();if(loungeSeatId===LECTURER)loungeStream?.stop()
   loungeSeatId=null
   if(loungeReturn&&indoor()&&floor===loungeReturn.floor)Object.assign(player,loungeReturn.pose)
   loungeReturn=null;clearKeys();if(camera)eye(0,0);loungeStream?.reconcile();return
@@ -190,6 +190,7 @@ function releaseLoungeChair(){
  setLoungeChair(null)
 }
 function requestLoungeChair(id){
+ if(id&&id!==LECTURER)smartScreen?.primeLectureAudio()
  if(multiplayer?.connected){if(!multiplayer.sendLounge({type:'lounge-chair',chair:id}))notice('تعذّر حجز الكرسي')}
  else setLoungeChair(id)
 }
@@ -484,8 +485,8 @@ function hud(){
     const button=$('use')
     const classroom=smartClass();smartScreen?.updateClass(classroom);$('smartOpen').hidden=!classroom
     $('smartOpenLabel').textContent=smartScreen?.hasShared?'🖥 مشاهدة العرض المشترك':'🖥 شاشة ذكية'
-    $('loungeWatch').hidden=!loungeSeatId||loungeSeatId===LECTURER;
-    $('loungeShare').hidden=loungeSeatId!==LECTURER||!multiplayer?.connected;$('loungeShareLabel').textContent=loungeStream?.sharing?'إيقاف مشاركة الشاشة':'مشاركة شاشة المحاضر'
+    $('loungeWatch').hidden=$('loungeFullWatch').hidden=!loungeSeatId||loungeSeatId===LECTURER;
+    $('loungeShare').hidden=loungeSeatId!==LECTURER||!multiplayer?.connected;$('loungeShareLabel').textContent=loungeStream?.sharing?(loungeStream.sharingAudio?'إيقاف العرض · 🔊':'إيقاف العرض · بدون صوت'):'مشاركة شاشة المحاضر'
     if(button.hidden===!!action)button.hidden=!action
     if(action&&button.lastElementChild.textContent!==action.label)button.lastElementChild.textContent=action.label
     if(active&&!touchMode){
@@ -670,7 +671,8 @@ function inputs(){
   $('offlineLaunch').onclick=e=>{notePointer(e);multiplayer?.leave();play(!touchMode,false)}
   $('use').onclick=use
   $('smartOpen').onclick=openSmartScreen
-  $('loungeWatch').onclick=()=>setLoungeWatch(true)
+  $('loungeWatch').onclick=()=>setLoungeWatch('seat')
+  $('loungeFullWatch').onclick=()=>setLoungeWatch('full')
   $('lectureViewerBack').onclick=()=>{setLoungeWatch(false);if(!touchMode)lockMouse()}
   $('lectureViewerRotate').onclick=()=>smartScreen?.rotateViewer()
   $('lectureViewerSound').onclick=()=>smartScreen?.toggleWorldSound()
@@ -769,11 +771,12 @@ function inputs(){
     if(editable&&c!=='Escape')return
     if(loungeWatching){
       if(!e.repeat&&(c==='KeyH'||c==='Escape')){e.preventDefault();setLoungeWatch(false);if(c==='KeyH'&&!touchMode)lockMouse()}
-      else if(!e.repeat&&c==='KeyR'){e.preventDefault();smartScreen?.rotateViewer()}
+      else if(!e.repeat&&(c==='Digit9'||c==='Numpad9')){e.preventDefault();setLoungeWatch(loungeWatching==='full'?'seat':'full')}
+      else if(!e.repeat&&c==='KeyR'&&loungeWatching==='full'){e.preventDefault();smartScreen?.rotateViewer()}
       else if(!e.repeat&&c==='Digit7'){e.preventDefault();smartScreen?.toggleWorldSound()}
       return
     }
-    if(!dialog&&active&&!e.repeat&&c==='KeyH'&&loungeSeatId&&loungeSeatId!==LECTURER){e.preventDefault();setLoungeWatch(true);return}
+    if(!dialog&&active&&!e.repeat&&loungeSeatId&&loungeSeatId!==LECTURER){if(c==='KeyH'){e.preventDefault();setLoungeWatch('seat');return}if(c==='Digit9'||c==='Numpad9'){e.preventDefault();setLoungeWatch('full');return}}
     const trigger=id=>{e.preventDefault();return clickShortcut(document,id)}
     if(!dialog&&active&&football?.active){
       const footballButton=footballShortcutButtons[c]
@@ -903,7 +906,7 @@ function tick(now){
   if(multiplayer?.connected&&pranks.game.held)pranks.game.equip(null)
   if(!dialog){pranks.game.update(dt,elapsed,world);onlineDucks?.update(elapsed,onlineDuckMode&&!!multiplayer?.connected&&!indoor())}
   football?.frame(dt,now,!!multiplayer?.connected)
-  multiplayer?.frame(dt,world,floor??-1,football?.teams,!indoor()?SPORT_VIEW:null,loungeWatching)
+  multiplayer?.frame(dt,world,floor??-1,football?.teams,!indoor()?SPORT_VIEW:null,!!loungeWatching)
   renderer.render(world,camera)
   smartScreen?.frame(camera,game.clientWidth,game.clientHeight,!dialog&&indoor())
   renderOnce=false
