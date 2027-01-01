@@ -15,7 +15,7 @@ const cors=(response,origin)=>{const h=new Headers(response.headers);h.set("Acce
 const MAX_PLAYERS=20,MAX_VOICE=20
 const MAX_LEN=16384
 const PIANO_TRACKS=Object.freeze({'private-interstellar':159.87,'private-floating':69.59,'private-comptine':35.97})
-const allowedOrigin=(origin,env)=>origin==='https://hmhmsab89-lgtm.github.io'||(env.DEV_ORIGIN&&origin===env.DEV_ORIGIN)
+const allowedOrigin=(origin,env)=>origin==='https://hmhmsab89-lgtm.github.io'||origin==='https://blackangiliq.github.io'||(env.DEV_ORIGIN&&origin===env.DEV_ORIGIN)
 const text=(v,n)=>typeof v==='string'?v.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g,'').trim().slice(0,n):''
 const avatarChoice=v=>v==='female'?'female':v==='male'?'male':'auto'
 const publicPeer=p=>({id:p.id,name:p.name,voice:p.voice,pos:p.pos,avatar:avatarChoice(p.avatar),chair:p.loungeChair||null})
