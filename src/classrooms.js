@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { kit, seeded, surface } from './kit.js'
+import {projectClippedScreen} from './screenProjection.js'
 
 // Coordinates are relative to the room centre. The entrance is at +Z, the
 // teaching wall at -Z. All the desks in a room share a few batched materials.
@@ -90,15 +91,11 @@ export function lessonBoard(unit,materials,room){
   }
   function project(camera,w,h){
     unit.updateWorldMatrix(true,false)
-    const points=[]
-    for(const [x,y] of [[-2.65,.935],[2.65,.935],[2.65,-.935],[-2.65,-.935]]){
-      const v=new T.Vector3(x,2.085+y,-4.746).applyMatrix4(unit.matrixWorld)
-      if(v.clone().applyMatrix4(camera.matrixWorldInverse).z>-.25)return null
-      v.project(camera);points.push({x:(v.x+1)*w/2,y:(1-v.y)*h/2})
-    }
-    const xs=points.map(p=>p.x),ys=points.map(p=>p.y),left=Math.min(...xs),right=Math.max(...xs),top=Math.min(...ys),bottom=Math.max(...ys)
-    if(right<0||left>w||bottom<0||top>h||right-left<65||bottom-top<36||right-left>w*3||bottom-top>h*3)return null
-    return points
+    const eye=unit.worldToLocal(camera.getWorldPosition(new T.Vector3()))
+    if(eye.z<=-4.746+.001)return null
+    const matrix=new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(unit.matrixWorld)
+    const corners=[[-2.65,.935],[2.65,.935],[2.65,-.935],[-2.65,-.935]].map(([x,y])=>new T.Vector4(x,2.085+y,-4.746,1).applyMatrix4(matrix))
+    return projectClippedScreen(corners,w,h)
   }
   return {show,project,reset(){if(display)display.visible=false}}
 }

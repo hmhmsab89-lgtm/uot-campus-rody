@@ -160,7 +160,7 @@ export function createSmartScreen({send=()=>false,self=()=>null,connected=()=>fa
  function worldStop(resetAudio=false){
   ++worldGen
   try{worldPlayer?.destroy()}catch{}
-  worldPlayer=null;worldId=null;worldVisible=false;worldLayer.hidden=true;worldLayer.classList.remove('mini');soundButton.hidden=true;worldSurface.replaceChildren()
+  worldPlayer=null;worldId=null;worldVisible=false;worldLayer.hidden=true;worldLayer.classList.remove('mini');worldLayer.style.clipPath='none';worldSurface.style.clipPath='none';worldSurface.style.transformOrigin='0 0';soundButton.hidden=true;worldSurface.replaceChildren()
   if(resetAudio){worldMuted=true;worldFailedId=null}
  }
  function worldSync(force=false){
@@ -192,12 +192,15 @@ export function createSmartScreen({send=()=>false,self=()=>null,connected=()=>fa
  function frame(camera,w,h,visible){
   const u=current(),inRoom=visible&&root.hidden&&!document.hidden&&u&&shared?.kind==='youtube'&&String(u.r.id)===String(shared.room??u.r.id)&&shared.videoId!==worldFailedId
   if(!inRoom){if(worldId)worldStop();return}
-  const pts=u.board?.project?.(camera,w,h),matrix=pts&&screenMatrix(pts)
+  const projection=u.board?.project?.(camera,w,h),matrix=Array.isArray(projection)?screenMatrix(projection):projection?.matrix
   if(worldId!==shared.videoId)startWorldVideo(shared)
   const returning=!worldVisible
   // Reposition the SAME live player, rather than pausing/reloading when the
   // camera turns away. Its small visible preview keeps audio attached to video.
   worldVisible=true;worldLayer.hidden=false;worldLayer.classList.toggle('mini',!matrix)
+  worldLayer.style.clipPath=matrix&&projection.clip?projection.clip:'none'
+  worldSurface.style.clipPath=matrix&&projection.surfaceClip?projection.surfaceClip:'none'
+  worldSurface.style.transformOrigin=matrix&&projection.origin?projection.origin.map(n=>n+'px').join(' '):'0 0'
   worldSurface.style.transform=matrix?'matrix3d('+matrix.join(',')+')':'none'
   soundButton.hidden=false;$('smartWorldSoundLabel').textContent=worldMuted?'🔊 صوت الشاشة':'🔇 كتم الشاشة'
   if(returning||Date.now()-worldSyncAt>1400){worldSyncAt=Date.now();worldSync(returning)}
