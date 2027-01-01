@@ -27,7 +27,7 @@
     </div>
     <button id="phoneOpen" title="الموبايل (N)" aria-label="فتح الموبايل"><svg viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M10 5h4M11 19h2"/></svg>موبايل</button>
     <button id="locationMarkerOpen" title="تحديد موقع التعديل (L)" aria-label="تحديد موقع التعديل"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v5m0 10v5M2 12h5m10 0h5"/></svg>تحديد موقع</button>
-    <button id="onlineOpen" aria-label="فتح اللعب الجماعي">أونلاين</button><output id="onlineChatBadge" hidden></output><button id="onlineVoiceHud" hidden aria-label="تشغيل أو كتم المايك">🎙 المايك مكتوم</button>
+    <button id="onlineOpen" aria-label="فتح اللعب الجماعي">أونلاين</button><output id="onlineChatBadge" hidden></output><div id="onlineVoiceControls" hidden><button id="onlineVoiceHud" aria-label="تشغيل المايك" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8"/></svg><kbd>V</kbd></button><button id="onlineListenHud" aria-label="تشغيل السماع" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 14v-2a9 9 0 1 1 18 0v2"/><rect x="3" y="12" width="5" height="9" rx="2"/><rect x="16" y="12" width="5" height="9" rx="2"/></svg><kbd>J</kbd></button></div>
     <aside id="musicCard" hidden>
       <div class="equalizer" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
       <div><strong id="performanceName">يوسف ورودي · استراحة الحديقة</strong><output dir="ltr" id="songTime"></output></div>
@@ -87,8 +87,7 @@
 <ul id="onlineMembers" aria-label="اللاعبون"></ul>
 <h3>شات الغرفة</h3><div id="onlineMessages" role="log" aria-live="polite"></div>
 <form id="onlineChatForm"><input id="onlineMessage" maxlength="240" aria-label="رسالة" autocomplete="off" placeholder="اكتب رسالة…"><button class="primary" type="submit">إرسال</button></form>
-<h3>الصوت</h3><small>اختياري، حتى 20 مشاركاً صوتياً. قد تقل السلاسة إذا تحدث عدد كبير معاً. الصوت مباشر بين الأجهزة بدون تسجيل؛ قد يكشف عنوان IP للمشاركين. فعّله فقط مع أشخاص تثق بهم. يبدأ المايك مكتوماً.</small>
-<div class="online-row"><button id="onlineVoice">تفعيل الغرفة الصوتية</button><button id="onlineTalk" hidden>تشغيل المايك</button><button id="onlineUnlockAudio">تشغيل السماع</button></div>
+<small>الصوت اختياري. استخدم أيقونتي المايك والسماعة في واجهة اللعبة. اتصال مباشر بين الأجهزة دون تسجيل، وقد يكشف عنوان IP؛ فعّله مع أشخاص تثق بهم.</small>
 </div><p id="onlineStatus" role="status"></p><div class="online-row"><button id="onlineLeave" hidden>اللعب الفردي</button><button data-close>رجوع للتجول</button></div>
 </section></div>
   <div class="overlay" id="menu" hidden>

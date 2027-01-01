@@ -2,12 +2,12 @@
 export const hudShortcuts=Object.freeze({
  pause:['Escape','Esc'],wallet:['KeyB','B'],volume:['KeyU','U'],fullscreen:['KeyF','F'],
  phoneOpen:['KeyN','N'],locationMarkerOpen:['KeyL','L'],onlineOpen:['KeyO','O'],
- onlineVoiceHud:['KeyV','V'],socialWave:['KeyZ','Z'],socialClap:['KeyX','X'],colorPrank:['KeyY','Y'],onlineDuckPaint:['KeyT','T'],pianoStand:['KeyG','G'],
+ onlineVoiceHud:['KeyV','V'],onlineListenHud:['KeyJ','J'],socialWave:['KeyZ','Z'],socialClap:['KeyX','X'],colorPrank:['KeyY','Y'],onlineDuckPaint:['KeyT','T'],pianoStand:['KeyG','G'],
  play:['Enter','Enter'],run:['ShiftLeft','Shift'],jump:['Space','Space'],
  onlineLaunch:['KeyO','O'],offlineLaunch:['KeyI','I']
 })
 export const panelShortcuts=Object.freeze({
- onlineVoice:['KeyJ','J'],onlineTalk:['KeyV','V'],pianoSeat:['KeyJ','J'],pianoLiveOpen:['KeyK','K'],
+ pianoSeat:['KeyJ','J'],pianoLiveOpen:['KeyK','K'],
  pianoStop:['KeyR','R'],livePianoClose:['Escape','Esc'],livePianoLower:['BracketLeft','['],
  livePianoHigher:['BracketRight',']'],livePianoFinish:['Backspace','⌫'],resume:['Escape','Esc'],
  viewMap:['KeyM','M'],showWallet:['KeyB','B']
@@ -20,7 +20,7 @@ export const footballShortcuts=Object.freeze({
 export const footballShortcutButtons=Object.freeze(Object.fromEntries(Object.entries(footballShortcuts).flatMap(([id,[code,label]])=>[[code,id],['Numpad'+label,id]])))
 export const walkShortcutButtons=Object.freeze({KeyU:'volume',KeyO:'onlineOpen',KeyY:'colorPrank',KeyG:'pianoStand',KeyZ:'socialWave',KeyX:'socialClap'})
 export const pianoShortcutButtons=Object.freeze({KeyJ:'pianoSeat',KeyK:'pianoLiveOpen',KeyR:'pianoStop'})
-export const onlineShortcutButtons=Object.freeze({KeyJ:'onlineVoice',KeyV:'onlineTalk'})
+export const onlineShortcutButtons=Object.freeze({KeyJ:'onlineListenHud',KeyV:'onlineVoiceHud'})
 export const instrumentShortcutButtons=Object.freeze({BracketLeft:'livePianoLower',BracketRight:'livePianoHigher',Backspace:'livePianoFinish'})
 export function applyShortcutBadges(doc=document){
  for(const map of [hudShortcuts,panelShortcuts,footballShortcuts])for(const [id,[code,label]] of Object.entries(map)){

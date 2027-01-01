@@ -11,7 +11,7 @@ for(const r of rigs){
 }
 assert.equal(new Set(rigs.map(r=>r.mesh.geometry)).size,12);assert.equal(scene.children.length,0)
 const html=readFileSync(new URL('../index.html',import.meta.url),'utf8')
-for(const id of ['onlineEnterPublic','onlineSwitchPrivate','onlineSwitchPublic','onlinePrivateFields','offlineLaunch','onlineVoice','onlineModePublic'])assert.equal((html.match(new RegExp('id="'+id+'"','g'))||[]).length,1,id)
+for(const id of ['onlineEnterPublic','onlineSwitchPrivate','onlineSwitchPublic','onlinePrivateFields','offlineLaunch','onlineVoiceHud','onlineListenHud','onlineModePublic'])assert.equal((html.match(new RegExp('id="'+id+'"','g'))||[]).length,1,id)
 console.log('PASS: 12 distinct generic student rigs, skeletal animation, cleanup, public/private controls')
 const {onlineAvatarYaw}=await import('../src/people.js')
 for(const yaw of [0,Math.PI/2,Math.PI,-Math.PI/2,.53,-2.3]){

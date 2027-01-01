@@ -125,3 +125,12 @@ body.arcade-active #onlineOpen,body.arcade-active #onlineVoiceHud{display:none!i
 @media(max-width:470px){#socialActions button{font-size:12px;padding:7px 9px}}
 
 #onlineDuckPaint{position:relative;pointer-events:auto;touch-action:manipulation;min-height:44px;max-width:100%;padding:9px 14px;background:#164d51ef;border:1px solid #95d5ca;border-radius:10px;color:#effff9;font-weight:700;text-align:center}
+
+#onlineVoiceControls{position:absolute;top:calc(var(--pad) + 100px);right:var(--pad);display:flex;gap:5px;pointer-events:auto;direction:ltr}
+#onlineVoiceControls button{position:relative;top:auto;right:auto;width:38px;height:38px;min-height:0;padding:6px;display:grid;place-items:center;border-radius:10px;background:#182d3ced;color:#9fb4b8;border:1px solid #7a9296;touch-action:manipulation}
+#onlineVoiceControls button svg{width:20px;height:20px}
+#onlineVoiceControls button[aria-pressed=false]::after{content:'';position:absolute;width:24px;height:2px;background:#d9a2a0;transform:rotate(-46deg);border-radius:2px;pointer-events:none}
+#onlineVoiceControls button.live{background:#1c584c;color:#d6ffec;border-color:#8aebcf}
+#onlineVoiceControls button kbd{position:absolute;right:-2px;bottom:-3px;font-size:9px;border-radius:4px;padding:1px 3px;background:#10222b;color:#fff}
+@media(max-width:470px){#onlineVoiceControls{top:calc(var(--pad) + 81px)}#onlineVoiceControls button{width:34px;height:34px}#onlineVoiceControls button kbd{display:none}}
+body.arcade-active #onlineVoiceControls{display:none!important}

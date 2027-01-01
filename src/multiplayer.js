@@ -37,13 +37,14 @@ export function createMultiplayer({show,close,notice,getState,onJoin,onPiano=()=
   el('onlineOpen').textContent=connected?'● '+(peers.size+1)+' أونلاين':'أونلاين'
   el('onlineChatBadge').hidden=!unread
   el('onlineChatBadge').textContent=unread>9?'9+':String(unread)
-  el('onlineVoiceHud').hidden=!connected||!voiceConfirmed
-  el('onlineVoiceHud').textContent=voice.talking?'🎙 المايك شغال':'🎙 المايك مكتوم'
+  el('onlineVoiceControls').hidden=!connected
   el('onlineVoiceHud').classList.toggle('live',voice.talking)
-  el('onlineVoice').textContent=voiceConfirmed?'إيقاف الصوت':'تفعيل الغرفة الصوتية'
-  el('onlineVoice').disabled=voicePending
-  el('onlineTalk').hidden=!voiceConfirmed
-  el('onlineTalk').textContent=voice.talking?'كتم المايك':'تشغيل المايك'
+  el('onlineVoiceHud').setAttribute('aria-pressed',String(voice.talking))
+  el('onlineVoiceHud').setAttribute('aria-label',voice.talking?'كتم المايك':'تشغيل المايك')
+  el('onlineVoiceHud').disabled=voice.micPending
+  el('onlineListenHud').classList.toggle('live',voice.listening)
+  el('onlineListenHud').setAttribute('aria-pressed',String(voice.listening))
+  el('onlineListenHud').setAttribute('aria-label',voice.listening?'كتم السماع':'تشغيل السماع')
   el('onlineLeave').hidden=!connected&&!requested
   el('onlineSwitchPrivate').hidden=roomKind!=='public';el('onlineSwitchPublic').hidden=roomKind==='public';el('onlineCopy').hidden=roomKind==='public'
  }
@@ -190,7 +191,33 @@ export function createMultiplayer({show,close,notice,getState,onJoin,onPiano=()=
   if(ws){const old=ws;ws=null;old.close(1000,'Leave')}
   clearPeers();lastPos='';unread=0;setStatus('idle');report('خرجت من الغرفة. تم إيقاف المايك.')
  }
- function toggleTalk(){if(!voiceConfirmed)return;voice.setTalk(!voice.talking);setStatus('connected')}
+ let voiceExplained=false
+ function ensureVoice(){
+  if(!joined)return false
+  if(voice.enabled)return true
+  if(!voiceExplained){voiceExplained=true;notice('صوت مباشر بين اللاعبين دون تسجيل؛ استخدمه فقط مع أشخاص تثق بهم.')}
+  voicePending=true
+  if(!voice.enable()){voicePending=false;notice('تعذّر اتصال الصوت');return false}
+  setTimeout(()=>{if(voicePending&&voice.enabled){voice.stop();voiceConfirmed=false;voicePending=false;setStatus(joined?'connected':'idle');notice('تعذّر تأكيد الانضمام الصوتي')}},8000)
+  return true
+ }
+ function idleVoice(){
+  if(!voice.talking&&!voice.listening&&!voice.micPending){voice.stop();voiceConfirmed=false;voicePending=false}
+ }
+ async function toggleTalk(){
+  if(!joined||voice.micPending)return
+  if(voice.talking){await voice.setTalk(false);idleVoice();setStatus('connected');return}
+  if(!ensureVoice())return
+  const pending=voice.setTalk(true);setStatus('connected')
+  const ok=await pending;if(!ok&&joined)notice('المايك لم يتفعّل؛ تأكد من إذن الميكروفون.')
+  idleVoice();setStatus(joined?'connected':'idle')
+ }
+ function toggleListen(){
+  if(!joined)return
+  if(voice.listening){voice.setListen(false);idleVoice()}
+  else if(ensureVoice()){voice.setListen(true);voice.unlock()}
+  setStatus('connected')
+ }
  el('onlineCreate').onclick=()=>join(true)
  el('onlineModePublic').onclick=()=>setMode('public');el('onlineModePrivate').onclick=()=>setMode('private');el('onlineEnterPublic').onclick=enterPublic
  el('onlineSwitchPrivate').onclick=()=>{leave();setMode('private');el('onlineCode').value='';report('أدخل رمز غرفة خاصة أو أنشئ واحدة')}
@@ -199,15 +226,9 @@ export function createMultiplayer({show,close,notice,getState,onJoin,onPiano=()=
  el('onlineLeave').onclick=leave
  el('onlineCopy').onclick=async()=>{try{await navigator.clipboard.writeText(room);report('تم نسخ رمز الغرفة')}catch{report('انسخ الرمز الظاهر يدوياً')}}
  el('onlineChatForm').onsubmit=e=>{e.preventDefault();const v=clean(el('onlineMessage').value,240);if(v&&joined&&send({type:'chat',text:v}))el('onlineMessage').value=''}
- el('onlineTalk').onclick=toggleTalk;el('onlineVoiceHud').onclick=toggleTalk
- el('onlineUnlockAudio').onclick=()=>voice.unlock()
- el('onlineVoice').onclick=async()=>{
-  if(voiceConfirmed||voice.enabled){voice.stop();voiceConfirmed=false;voicePending=false;setStatus('connected');return}
-  voicePending=true;setStatus('connected')
-  try{if(!await voice.enable())voicePending=false;else setTimeout(()=>{if(voicePending){voicePending=false;voice.stop();report('تعذّر تأكيد الانضمام الصوتي');setStatus('connected')}},8000)}
-  finally{setStatus(joined?'connected':'idle')}
- }
- document.addEventListener('visibilitychange',()=>{if(document.hidden){voice.mute();setStatus(joined?'connected':'idle')}})
+ el('onlineVoiceHud').onclick=toggleTalk
+ el('onlineListenHud').onclick=toggleListen
+ document.addEventListener('visibilitychange',()=>{if(document.hidden){voice.mute();idleVoice();setStatus(joined?'connected':'idle')}})
  window.addEventListener('pagehide',leave)
  function open(){unread=0;setStatus(joined?'connected':'idle');show('onlinePanel')}
  el('onlineOpen').onclick=open;el('onlineLaunch').onclick=open

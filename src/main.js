@@ -813,8 +813,8 @@ function inputs(){
       if(!active&&c==='Enter'){e.preventDefault();play(true);return}
       if(!active&&c==='KeyI'){e.preventDefault();multiplayer?.leave();play(true,false);return}
       if(walkShortcutButtons[c]){trigger(walkShortcutButtons[c]);return}
-      if(c==='KeyJ'){e.preventDefault();multiplayer?.open();if(multiplayer?.connected)clickShortcut(document,'onlineVoice');return}
-      if(c==='KeyV'){e.preventDefault();if(!clickShortcut(document,'onlineVoiceHud'))multiplayer?.open();return}
+      if(c==='KeyJ'){e.preventDefault();if(multiplayer?.connected)clickShortcut(document,'onlineListenHud');else multiplayer?.open();return}
+      if(c==='KeyV'){e.preventDefault();if(multiplayer?.connected)clickShortcut(document,'onlineVoiceHud');else multiplayer?.open();return}
       if(c==='KeyK'){e.preventDefault();if(pianoSeated)openLiveInstrument();else {const a=club.nearby();if(a?.kind==='pianist')club.use(a);else notice('اقترب من البيانو حتى تعزف')}return}
     }
     if(dialog==='menu'&&c==='KeyB'){e.preventDefault();openDesk('wallet');return}
