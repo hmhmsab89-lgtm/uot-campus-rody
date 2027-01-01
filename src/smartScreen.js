@@ -154,7 +154,7 @@ export function createSmartScreen({send=()=>false,self=()=>null,connected=()=>fa
  function worldStop(resetAudio=false){
   ++worldGen
   try{worldPlayer?.destroy()}catch{}
-  worldPlayer=null;worldId=null;worldVisible=false;worldLayer.hidden=true;soundButton.hidden=true;worldSurface.replaceChildren()
+  worldPlayer=null;worldId=null;worldVisible=false;worldLayer.hidden=true;worldLayer.classList.remove('mini');soundButton.hidden=true;worldSurface.replaceChildren()
   if(resetAudio){worldMuted=true;worldFailedId=null}
  }
  function worldSync(force=false){
@@ -182,18 +182,19 @@ export function createSmartScreen({send=()=>false,self=()=>null,connected=()=>fa
   }).catch(()=>{})
  }
  function frame(camera,w,h,visible){
-  const u=current(),pts=visible&&root.hidden&&shared?.kind==='youtube'&&shared.videoId!==worldFailedId&&u?.board?.project?.(camera,w,h)
-  const matrix=pts&&screenMatrix(pts)
-  if(!matrix){
-   if(worldVisible){worldVisible=false;worldLayer.hidden=true;soundButton.hidden=true;if(worldPlayer){try{worldPlayer.pauseVideo()}catch{}}else worldStop()}
-   return
-  }
+  const u=current(),inRoom=visible&&root.hidden&&!document.hidden&&u&&shared?.kind==='youtube'&&String(u.r.id)===String(shared.room??u.r.id)&&shared.videoId!==worldFailedId
+  if(!inRoom){if(worldId)worldStop();return}
+  const pts=u.board?.project?.(camera,w,h),matrix=pts&&screenMatrix(pts)
   if(worldId!==shared.videoId)startWorldVideo(shared)
   const returning=!worldVisible
-  worldVisible=true;worldLayer.hidden=false;worldSurface.style.transform='matrix3d('+matrix.join(',')+')'
+  // Reposition the SAME live player, rather than pausing/reloading when the
+  // camera turns away. Its small visible preview keeps audio attached to video.
+  worldVisible=true;worldLayer.hidden=false;worldLayer.classList.toggle('mini',!matrix)
+  worldSurface.style.transform=matrix?'matrix3d('+matrix.join(',')+')':'none'
   soundButton.hidden=false;$('smartWorldSoundLabel').textContent=worldMuted?'🔊 صوت الشاشة':'🔇 كتم الشاشة'
   if(returning||Date.now()-worldSyncAt>1400){worldSyncAt=Date.now();worldSync(returning)}
  }
+ document.addEventListener?.('visibilitychange',()=>{if(document.hidden&&worldId)worldStop()})
  function toggleWorldSound(){
   if(!worldVisible||!worldPlayer)return false
   try{worldMuted=!worldMuted;if(worldMuted)worldPlayer.mute();else{worldPlayer.unMute();worldSync(true)}$('smartWorldSoundLabel').textContent=worldMuted?'🔊 صوت الشاشة':'🔇 كتم الشاشة';return true}catch{return false}

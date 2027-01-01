@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 const nodes=new Map(),calls=[],canvasContext={fillRect(){},drawImage(){},fillText(){}}
-function element(){return {hidden:false,disabled:false,children:[],style:{},value:'',textContent:'',isConnected:true,width:100,height:100,setAttribute(){},append(v){this.children.push(v)},replaceChildren(){this.children=[]},getContext(){return canvasContext}}}
+function element(){return {hidden:false,disabled:false,children:[],style:{},classList:{values:new Set(),toggle(k,v){if(v)this.values.add(k);else this.values.delete(k)},remove(k){this.values.delete(k)},contains(k){return this.values.has(k)}},value:'',textContent:'',isConnected:true,width:100,height:100,setAttribute(){},append(v){this.children.push(v)},replaceChildren(){this.children=[]},getContext(){return canvasContext}}}
 globalThis.document={getElementById(id){if(!nodes.has(id))nodes.set(id,element());return nodes.get(id)},createElement:element}
 globalThis.location={href:'https://example.test/game/',origin:'https://example.test'}
 class MockImage {constructor(){this.width=200;this.height=100}set src(v){this.value=v;this.onload?.()}}
@@ -30,7 +30,22 @@ s.receive({type:'screen',room:'test',state:{kind:'youtube',videoId:'AbCdEf12345'
 const stopped=calls.filter(m=>m.type==='screen-stop').length
 s.close();root.hidden=true;assert.equal(calls.filter(m=>m.type==='screen-stop').length,stopped,'X must not stop the room presentation');assert.equal(document.getElementById('smartVideo').children.length,0)
 s.frame({},800,500,true);assert.equal(document.getElementById('worldVideoLayer').hidden,false);assert(document.getElementById('worldVideoSurface').children[0].src.includes('youtube-nocookie.com/embed/AbCdEf12345'));assert(document.getElementById('worldVideoSurface').style.transform.includes('matrix3d'))
+const sameFrame=document.getElementById('worldVideoSurface').children[0]
+await Promise.resolve();await Promise.resolve()
+assert(s.toggleWorldSound())
+const projection=board.project;board.project=()=>null
+s.frame({},800,500,true)
+assert.equal(document.getElementById('worldVideoLayer').hidden,false)
+assert(document.getElementById('worldVideoLayer').classList.contains('mini'))
+assert.equal(document.getElementById('worldVideoSurface').children[0],sameFrame,'look-away must not create a new player')
+assert.equal(document.getElementById('smartWorldSound').hidden,false)
+board.project=projection;s.frame({},800,500,true)
+assert(!document.getElementById('worldVideoLayer').classList.contains('mini'))
+assert.equal(document.getElementById('worldVideoSurface').children[0],sameFrame)
+s.frame({},800,500,false);assert.equal(document.getElementById('worldVideoLayer').hidden,true)
+assert.equal(document.getElementById('worldVideoSurface').children.length,0)
+assert.equal(calls.filter(m=>m.type==='screen-stop').length,stopped,'local departure from viewing must not stop everyone')
 s.hideWorld();assert.equal(document.getElementById('worldVideoLayer').hidden,true)
 document.getElementById('smartStopShare').onclick();assert.equal(calls.filter(m=>m.type==='screen-stop').length,stopped+1)
 s.receive({type:'screen',room:'test',state:null})
-console.log('PASS: one-click sharing, projected board video stays after X, explicit stop, PDF visible to viewers')
+console.log('PASS: one-click sharing, projected video stays on after X and looking away, explicit stop, PDF visible to viewers')
