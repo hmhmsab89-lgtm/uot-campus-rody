@@ -114,7 +114,7 @@ export class CampusRoom {
  lectureHost(except){return this.peers(except).find(p=>p.loungeChair===LECTURER&&p.lectureSharing===true)||null}
  releaseChair(ws,p){
   if(!p.loungeChair)return
-  if(p.lectureSharing){delete p.lectureSharing;this.broadcast({type:'lecture-stream',host:null})}
+  if(p.lectureSharing){delete p.lectureSharing;delete p.lectureFill;this.broadcast({type:'lecture-stream',host:null})}
   delete p.loungeChair;ws.serializeAttachment(p);this.broadcast({type:'lounge-chair',id:p.id,chair:null})
  }
  loungeMessage(ws,p,m,now){
@@ -140,9 +140,9 @@ export class CampusRoom {
     const screen=this.screenHost(LOUNGE_ID)
     if(screen){delete screen.p.screen;screen.socket.serializeAttachment(screen.p);this.screenBroadcast(LOUNGE_ID,null)}
     // This same socket could have been the previous presenter.
-    delete p.screen;p.lectureSharing=true
-   }else delete p.lectureSharing
-   ws.serializeAttachment(p);this.broadcast({type:'lecture-stream',host:enable?p.id:null});return
+    delete p.screen;p.lectureSharing=true;p.lectureFill=true
+   }else {delete p.lectureSharing;delete p.lectureFill}
+   ws.serializeAttachment(p);this.broadcast({type:'lecture-stream',host:enable?p.id:null});if(enable)this.screenFitBroadcast(LOUNGE_ID,true);return
   }
   if(m.type==='lecture-signal'){
    const target=this.sockets().find(s=>s.deserializeAttachment()?.id===m.to),other=target?.deserializeAttachment(),data=m.data
@@ -161,8 +161,13 @@ export class CampusRoom {
  screenBroadcast(key,state){
   for(const socket of this.sockets()){const p=socket.deserializeAttachment();if(p?.name&&classroomKey(p.pos)===key)this.send(socket,{type:'screen',room:key,state,serverNow:Date.now()})}
  }
+ screenFitBroadcast(key,fill){
+  for(const socket of this.sockets()){const p=socket.deserializeAttachment();if(p?.name&&classroomKey(p.pos)===key)this.send(socket,{type:'screen-fit',room:key,fill})}
+ }
  syncScreen(socket,p){
   const key=classroomKey(p.pos);if(!key)return
+  const lecture=key===LOUNGE_ID&&this.lectureHost()
+  if(lecture){this.send(socket,{type:'screen-fit',room:key,fill:lecture.lectureFill!==false});return}
   const host=this.screenHost(key)
   if(!host){this.send(socket,{type:'screen',room:key,state:null,serverNow:Date.now()});return}
   if(host.p.screen.kind==='pdf')this.send(host.socket,{type:'screen-resend',room:key})
@@ -183,11 +188,25 @@ export class CampusRoom {
    return
   }
   if(!key)return
-  if(key===LOUNGE_ID&&this.lectureHost()){if(m.type==='screen-share')this.send(socket,{type:'screen-denied',message:'المحاضر يشارك شاشته حالياً'});return}
   if(m.type==='screen-request'){if(now-(p.screenRequestAt||0)<650)return;p.screenRequestAt=now;socket.serializeAttachment(p);this.syncScreen(socket,p);return}
+  if(m.type==='screen-fit'){
+   if(typeof m.fill!=='boolean'||now-(p.screenFitAt||0)<350)return
+   p.screenFitAt=now;socket.serializeAttachment(p)
+   const lecture=key===LOUNGE_ID&&this.lectureHost()
+   if(lecture){
+    const presenter=this.sockets().find(s=>s.deserializeAttachment()?.id===lecture.id)
+    if(!presenter)return
+    const a=presenter.deserializeAttachment();a.lectureFill=m.fill;presenter.serializeAttachment(a)
+   }else{
+    const host=this.screenHost(key);if(host?.p.screen.kind!=='youtube')return
+    host.p.screen.fill=m.fill;host.socket.serializeAttachment(host.p)
+   }
+   this.screenFitBroadcast(key,m.fill);return
+  }
+  if(key===LOUNGE_ID&&this.lectureHost()){if(m.type==='screen-share')this.send(socket,{type:'screen-denied',message:'المحاضر يشارك شاشته حالياً'});return}
   const media=screenPayload(m);if(!media)return
   if(now-(p.screenAt||0)<450)return
-  const existing=this.screenHost(key)
+  const existing=this.screenHost(key),previousScreen=existing?.p.screen
   if(existing&&existing.p.id!==p.id){
    // A deliberate play/share action from any student in this virtual classroom
    // may replace the current presentation. Routine sync packets cannot take over.
@@ -196,7 +215,8 @@ export class CampusRoom {
   }
   // Only metadata is retained in the socket attachment. PDF images are ephemeral relay messages.
   const {image,...meta}=media
-  p.screenAt=now;p.screen={...meta,owner:p.id,room:key,at:now}
+  const keepFit=meta.kind==='youtube'&&previousScreen?.kind==='youtube'&&previousScreen.videoId===meta.videoId?previousScreen.fill!==false:true
+  p.screenAt=now;p.screen={...meta,owner:p.id,room:key,at:now,...(meta.kind==='youtube'?{fill:keepFit}:{})}
   socket.serializeAttachment(p)
   this.screenBroadcast(key,image?{...p.screen,image}:p.screen)
  }
@@ -269,7 +289,7 @@ export class CampusRoom {
   if(m.type==='signal'&&!p.voice)return
   if(m.type!=='signal'&&++p.rate>40){ws.serializeAttachment(p);return}
   if(['lounge-door','lounge-chair','lecture-stream','lecture-signal'].includes(m.type)){this.loungeMessage(ws,p,m,now);return}
-  if(['screen-share','screen-stop','screen-request'].includes(m.type)){this.screenMessage(ws,p,m,now);return}
+  if(['screen-share','screen-stop','screen-request','screen-fit'].includes(m.type)){this.screenMessage(ws,p,m,now);return}
   if(['football-watch','football-team','football-restart','football-poll'].includes(m.type)){this.sportMessage(ws,p,m,now);return}
   if(m.type==='seat'){
    if(m.occupy===true&&p.seatAt&&now-p.seatAt<500)return

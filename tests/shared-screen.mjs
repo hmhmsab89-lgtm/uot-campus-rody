@@ -15,7 +15,15 @@ send(a,{type:'screen-share',kind:'youtube',videoId:'AbCdEf12345',seconds:17,play
 const shared=b.messages.at(-1);assert.equal(shared.type,'screen');assert.equal(shared.state.videoId,'AbCdEf12345');assert.equal(shared.state.owner,a.att.id);assert.equal(videoSeconds(shared.state,shared.state.at+5000),22)
 assert(!c.messages.some(m=>m.type==='screen'&&m.state?.videoId))
 send(b,{type:'screen-share',kind:'youtube',videoId:'12345AbCdEf',seconds:0,playing:true});assert.equal(b.messages.at(-1).type,'screen-denied')
-send(d,{type:'move',pos:pose(room1)});assert.equal(d.messages.at(-1).state.videoId,'AbCdEf12345')
+const outsideCount=c.messages.length
+send(b,{type:'screen-fit',fill:false})
+assert.equal(a.att.screen.fill,false);assert.deepEqual(a.messages.at(-1),{type:'screen-fit',room:room1.id,fill:false});assert.deepEqual(b.messages.at(-1),a.messages.at(-1));assert.equal(c.messages.length,outsideCount)
+send(c,{type:'screen-fit',fill:true});assert.equal(a.att.screen.fill,false,'outside classroom cannot resize')
+a.att.screenAt=0;send(a,{type:'screen-share',kind:'youtube',videoId:'AbCdEf12345',seconds:18,playing:true});assert.equal(b.messages.at(-1).state.fill,false,'timing updates preserve fill mode')
+send(d,{type:'move',pos:pose(room1)});assert.equal(d.messages.at(-1).state.videoId,'AbCdEf12345');assert.equal(d.messages.at(-1).state.fill,false,'late join receives current fit')
+b.att.screenFitAt=0;send(b,{type:'screen-fit',fill:true});assert.equal(a.att.screen.fill,true)
+console.log('PASS: shared fit control, classroom isolation, late join and persistent mode across sync')
+
 a.att.screenAt=0
 send(a,{type:'screen-share',kind:'pdf',page:1,total:3,image:'data:image/jpeg;base64,/9j/AAAA'})
 assert.equal(b.messages.at(-1).state.image,'data:image/jpeg;base64,/9j/AAAA');assert(!('image'in a.att.screen))
