@@ -464,5 +464,5 @@ export function createSmartScreen({send=()=>false,self=()=>null,connected=()=>fa
   else setMode(mode)
   $('smartTitle').textContent='شاشة القاعة · '+name;buttons()
  }
- return {open,close(){if(sharing&&mode==='youtube'&&player)hostVideoState();videoStop()},receive,updateClass,frame,setLectureStream,setViewer,rotateViewer,primeLectureAudio,releaseLectureAudio,hideWorld(){worldStop()},toggleWorldSound,get hasShared(){return !!shared},get active(){return !root.hidden}}
+ return {open,close(){if(sharing&&mode==='youtube'&&player)hostVideoState();videoStop()},receive,updateClass,frame,setLectureStream,setViewer,rotateViewer,primeLectureAudio,releaseLectureAudio,hideWorld(){worldStop()},toggleWorldSound,get hasShared(){return !!shared},get hasPresentation(){const u=current(),id=u?String(u.r.id):null;return !!id&&((id==='G02'&&!!lectureStream)||!!(shared&&String(shared.room??id)===id)||!!(room===id&&lastPage?.canvas))},get active(){return !root.hidden}}
 }

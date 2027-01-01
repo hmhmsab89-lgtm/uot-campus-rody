@@ -28,6 +28,7 @@ import {bakeCourtyard,skyDome} from './daylight.js'
 import {campusTime,createCampusLighting} from './dayNight.js'
 import {createPhone} from './phone.js'
 import {createSmartScreen} from './smartScreen.js'
+import {createPresentationFullscreen} from './presentationFullscreen.js'
 import {createLoungeStream} from './loungeStream.js'
 import {LOUNGE_ID,LECTURER,nearestLoungeChair,chairPosition,nearLoungeDoor} from '../multiplayer/lounge-rules.mjs'
 import {createLocationMarker,markerData,pickLocation} from './locationMarker.js'
@@ -162,12 +163,15 @@ function moveBetweenZones(lastX){
   club.stop();pranks.game.clear()
   objective()
 }
+const presentationFullscreen=createPresentationFullscreen(document,()=>{if(loungeWatching==='full')setLoungeWatch(false)})
+function canFullWatch(){return !dialog&&(!!loungeSeatId||!!(smartClass()&&smartScreen?.hasPresentation))}
 function setLoungeWatch(mode){
- const next=(mode==='seat'||mode==='full')&&!!loungeSeatId&&!dialog?mode:null
+ const next=!dialog&&(mode==='seat'&&loungeSeatId||mode==='full'&&canFullWatch())?mode:null
  if(next===loungeWatching)return
  loungeWatching=next;document.body.classList.toggle('lounge-watch',!!next);document.body.classList.toggle('lounge-full',next==='full');clearKeys()
  smartScreen?.setViewer(next)
  if(next)releaseWalkLock()
+ if(next==='full')presentationFullscreen.enter();else presentationFullscreen.exit()
  renderOnce=true
 }
 function setLoungeChair(id){
@@ -485,7 +489,8 @@ function hud(){
     const button=$('use')
     const classroom=smartClass();smartScreen?.updateClass(classroom);$('smartOpen').hidden=!classroom
     $('smartOpenLabel').textContent=smartScreen?.hasShared?'🖥 مشاهدة العرض المشترك':'🖥 شاشة ذكية'
-    $('loungeWatch').hidden=$('loungeFullWatch').hidden=!loungeSeatId;
+    $('loungeWatch').hidden=!loungeSeatId;$('loungeFullWatch').hidden=!canFullWatch();
+    if(loungeWatching==='full'&&!canFullWatch())setLoungeWatch(false);
     $('loungeWatchLabel').textContent=loungeSeatId===LECTURER?'إخفاء الأزرار':'مشاهدة من المقعد';
     $('loungeShare').hidden=loungeSeatId!==LECTURER||!multiplayer?.connected;$('loungeShareLabel').textContent=loungeStream?.sharing?(loungeStream.sharingAudio?'إيقاف العرض · 🔊':'إيقاف العرض · بدون صوت'):'مشاركة شاشة المحاضر'
     if(button.hidden===!!action)button.hidden=!action
@@ -772,13 +777,14 @@ function inputs(){
     if(editable&&c!=='Escape')return
     if(loungeWatching){
       if(!e.repeat&&(c==='KeyH'||c==='Escape')){e.preventDefault();setLoungeWatch(false);if(c==='KeyH'&&!touchMode)lockMouse()}
-      else if(!e.repeat&&(c==='Digit9'||c==='Numpad9')){e.preventDefault();setLoungeWatch(loungeWatching==='full'?'seat':'full')}
+      else if(!e.repeat&&(c==='Digit9'||c==='Numpad9')){e.preventDefault();setLoungeWatch(loungeWatching==='full'?(loungeSeatId?'seat':false):'full')}
       else if(!e.repeat&&c==='KeyR'&&loungeWatching==='full'){e.preventDefault();smartScreen?.rotateViewer()}
       else if(!e.repeat&&c==='Digit7'){e.preventDefault();smartScreen?.toggleWorldSound()}
       else if(!e.repeat&&(c==='Digit8'||c==='Numpad8')&&loungeSeatId===LECTURER&&loungeStream?.sharing){e.preventDefault();toggleLectureShare()}
       return
     }
-    if(!dialog&&active&&!e.repeat&&loungeSeatId){if(c==='KeyH'){e.preventDefault();setLoungeWatch('seat');return}if(c==='Digit9'||c==='Numpad9'){e.preventDefault();setLoungeWatch('full');return}}
+    if(!dialog&&active&&!e.repeat&&loungeSeatId&&c==='KeyH'){e.preventDefault();setLoungeWatch('seat');return}
+    if(!dialog&&active&&!e.repeat&&(c==='Digit9'||c==='Numpad9')&&canFullWatch()){e.preventDefault();setLoungeWatch('full');return}
     const trigger=id=>{e.preventDefault();return clickShortcut(document,id)}
     if(!dialog&&active&&football?.active){
       const footballButton=footballShortcutButtons[c]
