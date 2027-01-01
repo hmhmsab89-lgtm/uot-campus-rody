@@ -1,4 +1,5 @@
 import './smartScreen.css'
+import {screenMatrix} from './screenProjection.js'
 const $=id=>document.getElementById(id)
 const ID=/^[A-Za-z0-9_-]{11}$/
 export function youtubeId(value){
@@ -45,6 +46,8 @@ export function createSmartScreen({send=()=>false,self=()=>null,connected=()=>fa
  let board=null,room=null,doc=null,task=null,render=null,page=1,token=0,mode='pdf',objectURL=''
  let activeClass=null,shared=null,sharedBoard=null,sharedImage=null,sharing=false,lastPage=null,queued=null,sendTimer=null,lastSend=0
  let player=null,videoId=null,videoGen=0,serverDelta=0,videoTimer=null
+ const worldLayer=$('worldVideoLayer'),worldSurface=$('worldVideoSurface'),soundButton=$('smartWorldSound')
+ let worldPlayer=null,worldId=null,worldGen=0,worldVisible=false,worldMuted=true,worldSyncAt=0,worldFailedId=null
  const info=text=>status.textContent=text
  const isRemote=()=>!!shared&&shared.owner!==self()
  const sharedTime=s=>Math.max(0,(s.seconds||0)+(s.playing?Math.max(0,Date.now()+serverDelta-s.at)/1000:0))
@@ -59,7 +62,7 @@ export function createSmartScreen({send=()=>false,self=()=>null,connected=()=>fa
   $('smartPdfTab').disabled=$('smartYoutubeTab').disabled=$('smartRestore').disabled=remote
   $('smartChoose').disabled=$('smartHandout').disabled=remote
   $('smartSearchForm').hidden=$('smartVideoForm').hidden=remote
-  $('smartShare').hidden=remote||sharing||!connected()||!hasMedia
+  $('smartShare').hidden=mode==='youtube'||remote||sharing||!connected()||!hasMedia
   $('smartStopShare').hidden=!sharing
  }
  function setMode(next){
@@ -123,13 +126,13 @@ export function createSmartScreen({send=()=>false,self=()=>null,connected=()=>fa
   }catch(e){if(seq===token){doc=null;buttons();info('تعذّر فتح الملف داخل الشاشة، جرّب العارض الخارجي.')}}
  }
  function hostVideoState(){
-  if(!sharing||mode!=='youtube'||!videoId)return
+  if(!sharing||mode!=='youtube'||!videoId||!player)return
   let seconds=0,playing=false
   try{seconds=Number(player?.getCurrentTime())||0;playing=player?.getPlayerState()===1}catch{}
   sendMedia({kind:'youtube',videoId,seconds,playing})
  }
- function syncPlayer(force=false){
-  if(!isRemote()||shared.kind!=='youtube'||!player)return
+ function syncPlayer(force=false,allowHost=false){
+  if(!shared||(!isRemote()&&!allowHost)||shared.kind!=='youtube'||!player)return
   try{const t=sharedTime(shared);if(force||Math.abs(player.getCurrentTime()-t)>1.7)player.seekTo(t,true)
    if(shared.playing){if(player.getPlayerState()!==1)player.playVideo()}else player.pauseVideo()
   }catch{}
@@ -144,9 +147,56 @@ export function createSmartScreen({send=()=>false,self=()=>null,connected=()=>fa
   buttons();$('smartSyncAudio').hidden=false
   loadYouTubeAPI().then(YT=>{
    if(gen!==videoGen||!frame.isConnected)return
-   player=new YT.Player(frame,{events:{onReady(){if(gen!==videoGen)return;if(isRemote())syncPlayer(true);else if(sharing)hostVideoState()},onStateChange(e){if(gen!==videoGen)return;if(sharing&&[0,1,2].includes(e.data))hostVideoState()},onError(){if(gen!==videoGen)return;info('هذا الفيديو قد لا يسمح بالتشغيل داخل اللعبة. افتحه في YouTube.')}}})
+   player=new YT.Player(frame,{events:{onReady(){if(gen!==videoGen)return;if(shared?.kind==='youtube')syncPlayer(true,true);else if(sharing)hostVideoState()},onStateChange(e){if(gen!==videoGen)return;if(sharing&&[0,1,2].includes(e.data))hostVideoState()},onError(){if(gen!==videoGen)return;info('هذا الفيديو قد لا يسمح بالتشغيل داخل اللعبة. افتحه في YouTube.')}}})
    videoTimer=setInterval(()=>{if(gen!==videoGen)return;if(sharing)hostVideoState();else if(isRemote())syncPlayer()},4000)
   }).catch(()=>{if(gen===videoGen)info('مشغّل الفيديو متاح. إذا تعذّرت المزامنة جرّب زر YouTube الخارجي.')})
+ }
+ function worldStop(resetAudio=false){
+  ++worldGen
+  try{worldPlayer?.destroy()}catch{}
+  worldPlayer=null;worldId=null;worldVisible=false;worldLayer.hidden=true;soundButton.hidden=true;worldSurface.replaceChildren()
+  if(resetAudio){worldMuted=true;worldFailedId=null}
+ }
+ function worldSync(force=false){
+  if(!worldVisible||!worldPlayer||shared?.kind!=='youtube')return
+  try{
+   const t=sharedTime(shared)
+   if(force||Math.abs(worldPlayer.getCurrentTime()-t)>2)worldPlayer.seekTo(t,true)
+   if(shared.playing){if(worldPlayer.getPlayerState()!==1)worldPlayer.playVideo()}else worldPlayer.pauseVideo()
+  }catch{}
+ }
+ function startWorldVideo(state){
+  worldStop();worldId=state.videoId;worldVisible=true;const gen=worldGen
+  const frame=document.createElement('iframe');frame.title='الفيديو المعروض على شاشة القاعة';frame.referrerPolicy='strict-origin-when-cross-origin'
+  frame.allow='autoplay; encrypted-media; picture-in-picture';frame.tabIndex=-1
+  // Autoplay is muted by default; each viewer can enable audio with 7 or the sound button.
+  frame.src=youtubeEmbed(state.videoId)+'&enablejsapi=1&origin='+encodeURIComponent(location.origin)+'&controls=0&mute=1&start='+Math.floor(sharedTime(state))+(state.playing?'&autoplay=1':'')
+  worldSurface.append(frame)
+  loadYouTubeAPI().then(YT=>{
+   if(gen!==worldGen||!frame.isConnected)return
+   worldPlayer=new YT.Player(frame,{events:{onReady(){
+    if(gen!==worldGen)return
+    try{if(worldMuted)worldPlayer.mute();else worldPlayer.unMute()}catch{}
+    if(worldVisible)worldSync(true);else try{worldPlayer.pauseVideo()}catch{}
+   },onError(){if(gen===worldGen){worldFailedId=worldId;worldStop()}}}})
+  }).catch(()=>{})
+ }
+ function frame(camera,w,h,visible){
+  const u=current(),pts=visible&&root.hidden&&shared?.kind==='youtube'&&shared.videoId!==worldFailedId&&u?.board?.project?.(camera,w,h)
+  const matrix=pts&&screenMatrix(pts)
+  if(!matrix){
+   if(worldVisible){worldVisible=false;worldLayer.hidden=true;soundButton.hidden=true;if(worldPlayer){try{worldPlayer.pauseVideo()}catch{}}else worldStop()}
+   return
+  }
+  if(worldId!==shared.videoId)startWorldVideo(shared)
+  const returning=!worldVisible
+  worldVisible=true;worldLayer.hidden=false;worldSurface.style.transform='matrix3d('+matrix.join(',')+')'
+  soundButton.hidden=false;$('smartWorldSoundLabel').textContent=worldMuted?'🔊 صوت الشاشة':'🔇 كتم الشاشة'
+  if(returning||Date.now()-worldSyncAt>1400){worldSyncAt=Date.now();worldSync(returning)}
+ }
+ function toggleWorldSound(){
+  if(!worldVisible||!worldPlayer)return false
+  try{worldMuted=!worldMuted;if(worldMuted)worldPlayer.mute();else{worldPlayer.unMute();worldSync(true)}$('smartWorldSoundLabel').textContent=worldMuted?'🔊 صوت الشاشة':'🔇 كتم الشاشة';return true}catch{return false}
  }
  function showRemotePDF(){
   if(!sharedImage||!shared||shared.kind!=='pdf')return
@@ -160,7 +210,7 @@ export function createSmartScreen({send=()=>false,self=()=>null,connected=()=>fa
   u?.board?.show(c)
  }
  function clearShared(){
-  if(sharedBoard)sharedBoard.reset();sharedBoard=null;shared=null;sharedImage=null;sharing=false;clearTimeout(sendTimer);queued=null
+  worldStop(true);if(sharedBoard)sharedBoard.reset();sharedBoard=null;shared=null;sharedImage=null;sharing=false;clearTimeout(sendTimer);queued=null
   if(!root.hidden&&mode==='youtube')videoStop();buttons()
  }
  function updateClass(u){
@@ -176,13 +226,15 @@ export function createSmartScreen({send=()=>false,self=()=>null,connected=()=>fa
   if(m.type==='screen-resend'){if(sharing&&lastPage)publishPDF();return}
   if(m.type!=='screen')return
   if(!m.state){clearShared();if(!root.hidden)info('انتهى العرض المشترك.');return}
+  const changedVideo=shared?.videoId!==m.state.videoId||shared?.kind!==m.state.kind
   if(shared?.owner!==m.state.owner||shared?.kind!==m.state.kind)sharedImage=null
+  if(m.state.kind!=='youtube')worldStop(true)
   shared=m.state;sharedBoard=u.board;serverDelta=(m.serverNow||Date.now())-Date.now()
   sharing=shared.owner===self()
   if(shared.kind==='pdf'&&shared.image){
    if(!sharing){const state=shared,img=new Image();img.onload=()=>{if(shared!==state||String(current()?.r.id)!==id)return;sharedImage=img;u.board.show(img);if(!root.hidden){setMode('pdf');showRemotePDF();info('عرض مباشر من لاعب آخر · الصفحة '+shared.page)}};img.src=shared.image}
   }else if(shared.kind==='youtube'){
-   videoBoard(u)
+   if(changedVideo)videoBoard(u)
    if(!sharing&&!root.hidden){if(mode!=='youtube')setMode('youtube');if(videoId!==shared.videoId)startVideo(shared.videoId,shared);else syncPlayer();info('عرض مشترك · اضغط تشغيل الصوت إذا كان المتصفح كاتمه')}
   }
   buttons()
@@ -209,14 +261,24 @@ export function createSmartScreen({send=()=>false,self=()=>null,connected=()=>fa
  $('smartPrev').onclick=()=>{if(doc&&page>1&&!isRemote()){page--;buttons();drawPage()}}
  $('smartNext').onclick=()=>{if(doc&&page<doc.numPages&&!isRemote()){page++;buttons();drawPage()}}
  $('smartRestore').onclick=()=>{if(isRemote())return;stopShare();cleanup();videoStop();board?.reset();info('رجعت المحاضرة الأصلية.')}
- $('smartVideoForm').onsubmit=e=>{e.preventDefault();if(isRemote())return;const id=youtubeId($('smartURL').value);if(!id){info('هذا مو رابط فيديو YouTube صالح.');return}stopShare();startVideo(id);info('شغّل الفيديو ثم اضغط عرض للجميع إذا تريد تشاركه.')}
+ $('smartVideoForm').onsubmit=e=>{
+  e.preventDefault();if(isRemote())return
+  const id=youtubeId($('smartURL').value);if(!id){info('هذا مو رابط فيديو YouTube صالح.');return}
+  const start={kind:'youtube',videoId:id,seconds:0,playing:true,at:Date.now()+serverDelta}
+  sharing=connected()&&!!current()
+  startVideo(id,start)
+  if(sharing){sendMedia({kind:'youtube',videoId:id,seconds:0,playing:true});info('الفيديو يظهر للجميع على شاشة القاعة. إغلاق النافذة لا يوقف العرض.')}
+  else info('تشغيل فردي. اتصل بالأونلاين للمشاركة.')
+  buttons()
+ }
  $('smartSearchForm').onsubmit=e=>{e.preventDefault();const q=$('smartSearch').value.trim();if(q)window.open('https://www.youtube.com/results?search_query='+encodeURIComponent(q),'_blank','noopener,noreferrer')}
  function open(nextBoard,name,id){
   id=String(id);if(room!==id){cleanup();videoStop();board=nextBoard;room=id;setMode('pdf');info('اختر PDF أو فيديو YouTube.')}
   else board=nextBoard
-  if(isRemote()){setMode(shared.kind==='pdf'?'pdf':'youtube');if(shared.kind==='pdf')showRemotePDF();else startVideo(shared.videoId,shared)}
+  if(shared?.kind==='youtube'){setMode('youtube');startVideo(shared.videoId,shared)}
+  else if(isRemote()){setMode('pdf');showRemotePDF()}
   else setMode(mode)
   $('smartTitle').textContent='شاشة القاعة · '+name;buttons()
  }
- return {open,close(){if(sharing&&mode==='youtube')stopShare();videoStop()},receive,updateClass,get hasShared(){return isRemote()},get active(){return !root.hidden}}
+ return {open,close(){if(sharing&&mode==='youtube'&&player)hostVideoState();videoStop()},receive,updateClass,frame,hideWorld(){worldStop()},toggleWorldSound,get hasShared(){return !!shared},get active(){return !root.hidden}}
 }

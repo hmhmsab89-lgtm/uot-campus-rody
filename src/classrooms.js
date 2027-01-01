@@ -88,7 +88,19 @@ export function lessonBoard(unit,materials,room){
     const scale=Math.min(w/source.width,h/source.height),sw=source.width*scale,sh=source.height*scale
     g.drawImage(source,(w-sw)/2,(h-sh)/2,sw,sh);texture.needsUpdate=true;display.visible=true
   }
-  return {show,reset(){if(display)display.visible=false}}
+  function project(camera,w,h){
+    unit.updateWorldMatrix(true,false)
+    const points=[]
+    for(const [x,y] of [[-2.65,.935],[2.65,.935],[2.65,-.935],[-2.65,-.935]]){
+      const v=new T.Vector3(x,2.085+y,-4.746).applyMatrix4(unit.matrixWorld)
+      if(v.clone().applyMatrix4(camera.matrixWorldInverse).z>-.25)return null
+      v.project(camera);points.push({x:(v.x+1)*w/2,y:(1-v.y)*h/2})
+    }
+    const xs=points.map(p=>p.x),ys=points.map(p=>p.y),left=Math.min(...xs),right=Math.max(...xs),top=Math.min(...ys),bottom=Math.max(...ys)
+    if(right<0||left>w||bottom<0||top>h||right-left<65||bottom-top<36||right-left>w*3||bottom-top>h*3)return null
+    return points
+  }
+  return {show,project,reset(){if(display)display.visible=false}}
 }
 function screen(type){
   return print('monitor'+type,512,288,(g,w,h)=>{

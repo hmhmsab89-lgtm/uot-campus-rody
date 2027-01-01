@@ -20,3 +20,11 @@ body.football #smartOpen{display:none!important}
 #smartScreen .smart-help{font-size:12px;color:#b9d7d9;margin:4px 0}
 @media(max-width:520px){#smartScreen section{padding:12px}#smartScreen .smart-row{gap:5px}#smartScreen button,#smartScreen .smart-file,#smartScreen a.smart-link{font-size:12px;padding:6px 9px}#smartOpen{font-size:12px;padding:6px 10px;min-height:36px}}
 @media(max-height:500px) and (orientation:landscape){#smartScreen section{padding:9px}#smartPdfStage{max-height:48dvh}#smartScreen .smart-row{margin:4px 0}#smartOpen{min-height:32px;padding:5px 9px}}
+
+/* Video is an official browser player projected onto the actual virtual projector plane. */
+#worldVideoLayer{position:fixed;inset:0;overflow:hidden;pointer-events:none;touch-action:none}
+#worldVideoSurface{position:absolute;left:0;top:0;width:960px;height:339px;transform-origin:0 0;overflow:hidden;background:#08121c;pointer-events:none}
+#worldVideoSurface iframe{display:block;width:100%;height:100%;border:0;pointer-events:none}
+#smartWorldSound{pointer-events:auto;min-height:35px;display:flex;gap:7px;align-items:center;padding:6px 11px;background:#15343fef;color:#e2fffa;border:1px solid #82d9d0;font-weight:700;border-radius:9px;font-size:12px}
+#smartWorldSound kbd{font:700 11px/1 system-ui;border:1px solid #8fd4cc;border-radius:4px;padding:4px}
+body.football #smartWorldSound{display:none!important}

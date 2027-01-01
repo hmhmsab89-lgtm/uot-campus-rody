@@ -1,16 +1,16 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 const nodes=new Map(),calls=[],canvasContext={fillRect(){},drawImage(){},fillText(){}}
-function element(){return {hidden:false,disabled:false,children:[],value:'',textContent:'',isConnected:true,width:100,height:100,setAttribute(){},append(v){this.children.push(v)},replaceChildren(){this.children=[]},getContext(){return canvasContext}}}
+function element(){return {hidden:false,disabled:false,children:[],style:{},value:'',textContent:'',isConnected:true,width:100,height:100,setAttribute(){},append(v){this.children.push(v)},replaceChildren(){this.children=[]},getContext(){return canvasContext}}}
 globalThis.document={getElementById(id){if(!nodes.has(id))nodes.set(id,element());return nodes.get(id)},createElement:element}
 globalThis.location={href:'https://example.test/game/',origin:'https://example.test'}
 class MockImage {constructor(){this.width=200;this.height=100}set src(v){this.value=v;this.onload?.()}}
 globalThis.Image=MockImage
-class MockYT{constructor(frame,o){this.frame=frame;this.events=o.events;this.t=15;this.state=1}destroy(){this.dead=true}getCurrentTime(){return this.t}getPlayerState(){return this.state}seekTo(t){this.t=t}playVideo(){this.state=1}pauseVideo(){this.state=2}}
+class MockYT{constructor(frame,o){this.frame=frame;this.events=o.events;this.t=15;this.state=1}destroy(){this.dead=true}getCurrentTime(){return this.t}getPlayerState(){return this.state}seekTo(t){this.t=t}playVideo(){this.state=1}pauseVideo(){this.state=2}mute(){this.muted=true}unMute(){this.muted=false}}
 globalThis.window={YT:{Player:MockYT}}
-const src=readFileSync(new URL('../src/smartScreen.js',import.meta.url),'utf8').replace("import './smartScreen.css'","")
+const src=readFileSync(new URL('../src/smartScreen.js',import.meta.url),'utf8').replace("import './smartScreen.css'","").replace("from './screenProjection.js'","from '"+new URL('../src/screenProjection.js',import.meta.url).href+"'")
 const {createSmartScreen}=await import('data:text/javascript;base64,'+Buffer.from(src).toString('base64'))
-const root=document.getElementById('smartScreen'),board={shown:0,show(){this.shown++},reset(){this.shown=0}},unit={r:{id:'test',name:'Test'},board}
+const root=document.getElementById('smartScreen'),board={shown:0,show(){this.shown++},reset(){this.shown=0},project(){return [{x:100,y:100},{x:500,y:100},{x:500,y:240},{x:100,y:240}]}},unit={r:{id:'test',name:'Test'},board}
 const s=createSmartScreen({send:m=>(calls.push(m),true),self:()=> 'me',connected:()=>true,current:()=>unit})
 root.hidden=true;s.updateClass(unit)
 s.receive({type:'screen',room:'test',state:{kind:'pdf',owner:'other',room:'test',page:2,total:5,image:'data:image/jpeg;base64,/9j/AAAA'}})
@@ -25,7 +25,12 @@ s.receive({type:'screen',room:'test',state:null});assert.equal(s.hasShared,false
 document.getElementById('smartYoutubeTab').onclick();document.getElementById('smartURL').value='https://youtu.be/AbCdEf12345'
 document.getElementById('smartVideoForm').onsubmit({preventDefault(){}})
 await Promise.resolve();await Promise.resolve()
-document.getElementById('smartShare').onclick()
-assert(calls.some(m=>m.type==='screen-share'&&m.kind==='youtube'&&m.videoId==='AbCdEf12345'))
-s.close();assert(calls.some(m=>m.type==='screen-stop'));assert.equal(document.getElementById('smartVideo').children.length,0)
-console.log('PASS: viewers see PDF on board, see current page, shared video starts at synchronized time, host sharing and stop')
+assert(calls.some(m=>m.type==='screen-share'&&m.kind==='youtube'&&m.videoId==='AbCdEf12345'),'one-click play must share directly')
+s.receive({type:'screen',room:'test',state:{kind:'youtube',videoId:'AbCdEf12345',owner:'me',playing:true,seconds:10,at:Date.now()},serverNow:Date.now()})
+const stopped=calls.filter(m=>m.type==='screen-stop').length
+s.close();root.hidden=true;assert.equal(calls.filter(m=>m.type==='screen-stop').length,stopped,'X must not stop the room presentation');assert.equal(document.getElementById('smartVideo').children.length,0)
+s.frame({},800,500,true);assert.equal(document.getElementById('worldVideoLayer').hidden,false);assert(document.getElementById('worldVideoSurface').children[0].src.includes('youtube-nocookie.com/embed/AbCdEf12345'));assert(document.getElementById('worldVideoSurface').style.transform.includes('matrix3d'))
+s.hideWorld();assert.equal(document.getElementById('worldVideoLayer').hidden,true)
+document.getElementById('smartStopShare').onclick();assert.equal(calls.filter(m=>m.type==='screen-stop').length,stopped+1)
+s.receive({type:'screen',room:'test',state:null})
+console.log('PASS: one-click sharing, projected board video stays after X, explicit stop, PDF visible to viewers')

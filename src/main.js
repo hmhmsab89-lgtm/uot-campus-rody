@@ -485,7 +485,7 @@ function enterFootball(){
     footballEntering=false;footballDoor.close()
     if(!active||dialog||!multiplayer?.connected||!footballDoor.near(player))return
     releasePianoSeat();club.stop();pranks.game.clear();pranks.game.equip(null);onlineDuckMode=false
-    footballReturn=save;clearKeys();football.enter();$('use').hidden=true;$('smartOpen').hidden=true;$('socialActions').hidden=true;$('onlineDuckPaint').hidden=true
+    footballReturn=save;clearKeys();football.enter();smartScreen?.hideWorld();$('use').hidden=true;$('smartOpen').hidden=true;$('socialActions').hidden=true;$('onlineDuckPaint').hidden=true
     football.walk(0,key,0,0,0,horizontalGain);renderOnce=true
   },390)
 }
@@ -518,6 +518,7 @@ function clearKeys(){
   safeRelease(game,aim);safeRelease($('stick'),stick);$('stick').firstElementChild.style.transform=''
 }
 function showPanel(id){
+  smartScreen?.hideWorld()
   if(dialog==='smartScreen'&&id!=='smartScreen')smartScreen?.close()
   $('smartOpen').hidden=true
   if(football?.active&&!['menu','onlinePanel'].includes(id)){exitFootball(false)}
@@ -603,6 +604,7 @@ function inputs(){
   $('offlineLaunch').onclick=e=>{notePointer(e);multiplayer?.leave();play(!touchMode,false)}
   $('use').onclick=use
   $('smartOpen').onclick=openSmartScreen
+  $('smartWorldSound').onclick=()=>{if(!smartScreen?.toggleWorldSound())openSmartScreen()}
   $('respawn').onclick=respawn
   $('showWallet').onclick=$('wallet').onclick=()=>openDesk('wallet')
   $('switchStory').onclick=()=>{
@@ -711,6 +713,7 @@ function inputs(){
       return
     }
     if(dialog==='smartScreen'){if(c==='Escape'){e.preventDefault();closePanel(false)}return}
+    if(!dialog&&active&&!e.repeat&&(c==='Digit7'||c==='Numpad7')&&smartClass()&&!$('smartWorldSound').hidden){e.preventDefault();if(!smartScreen?.toggleWorldSound())openSmartScreen();return}
     if(!dialog&&active&&!e.repeat&&(c==='Digit6'||c==='Numpad6')&&smartClass()){e.preventDefault();openSmartScreen();return}
     if(dialog==='locationMarker'){if(c==='Escape'){e.preventDefault();closePanel()}return}
     if(e.repeat)return
@@ -819,6 +822,7 @@ function tick(now){
   football?.frame(dt,now,!!multiplayer?.connected)
   multiplayer?.frame(dt,world,floor??-1,football?.teams,!indoor()?SPORT_VIEW:null)
   renderer.render(world,camera)
+  smartScreen?.frame(camera,game.clientWidth,game.clientHeight,!dialog&&indoor())
   renderOnce=false
 }
 async function init(){

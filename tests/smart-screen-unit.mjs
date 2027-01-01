@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8')
-const src=read('src/smartScreen.js').replace("import './smartScreen.css'","")
+const src=read('src/smartScreen.js').replace("import './smartScreen.css'","").replace("from './screenProjection.js'","from '"+new URL('../src/screenProjection.js',import.meta.url).href+"'")
 const {youtubeId,youtubeEmbed}=await import('data:text/javascript;base64,'+Buffer.from(src).toString('base64'))
 for(const v of ['AbCdEf12345','https://youtu.be/AbCdEf12345','https://youtube.com/watch?v=AbCdEf12345','https://m.youtube.com/shorts/AbCdEf12345'])assert.equal(youtubeId(v),'AbCdEf12345')
 for(const v of ['javascript:alert(1)','https://youtube.com.evil.test/watch?v=AbCdEf12345','https://youtube.com/watch?v=bad','https://x@youtube.com/watch?v=AbCdEf12345'])assert.equal(youtubeId(v),null)
