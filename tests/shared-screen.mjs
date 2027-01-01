@@ -24,3 +24,14 @@ assert(!screenPayload({kind:'pdf',page:1,total:1,image:'data:image/svg+xml;base6
 a.att.moveAt=0;send(a,{type:'move',pos:pose(room2)})
 assert.equal(a.att.screen,undefined);assert.equal(b.messages.at(-1).state,null)
 console.log('PASS: shared video timestamp, PDF relay, classroom isolation, presenter lock, late join, leave and no retained PDF data')
+// Any student in the same virtual classroom can deliberately replace or stop
+// the presentation; a stale update from a former presenter cannot seize it.
+a.att.moveAt=0;send(a,{type:'move',pos:pose(room1)});a.att.screenAt=0
+send(a,{type:'screen-share',kind:'youtube',videoId:'AbCdEf12345',seconds:0,playing:true,takeover:true})
+b.att.screenAt=0;send(b,{type:'screen-share',kind:'youtube',videoId:'12345AbCdEf',seconds:0,playing:true,takeover:true})
+assert.equal(b.att.screen.owner,b.att.id);assert.equal(a.att.screen,undefined)
+a.att.screenAt=0;send(a,{type:'screen-share',kind:'youtube',videoId:'AbCdEf12345',seconds:10,playing:true})
+assert.equal(a.messages.at(-1).type,'screen-denied');assert.equal(b.att.screen.videoId,'12345AbCdEf')
+send(c,{type:'screen-stop'});assert(b.att.screen)
+send(a,{type:'screen-stop'});assert.equal(b.att.screen,undefined);assert.equal(b.messages.at(-1).state,null)
+console.log('PASS: explicit same-class takeover and stop from any player; outside class and stale sync cannot control')

@@ -133,14 +133,22 @@ export class CampusRoom {
  screenMessage(socket,p,m,now){
   const key=classroomKey(p.pos)
   if(m.type==='screen-stop'){
-   if(p.screen){const room=p.screen.room;delete p.screen;socket.serializeAttachment(p);this.screenBroadcast(room,null)}return
+   if(!key)return
+   const host=this.screenHost(key)
+   if(host){delete host.p.screen;host.socket.serializeAttachment(host.p);this.screenBroadcast(key,null)}
+   return
   }
   if(!key)return
   if(m.type==='screen-request'){if(now-(p.screenRequestAt||0)<650)return;p.screenRequestAt=now;socket.serializeAttachment(p);this.syncScreen(socket,p);return}
   const media=screenPayload(m);if(!media)return
   if(now-(p.screenAt||0)<450)return
   const existing=this.screenHost(key)
-  if(existing&&existing.p.id!==p.id){this.send(socket,{type:'screen-denied',message:'الشاشة مستخدمة حالياً من لاعب آخر'});return}
+  if(existing&&existing.p.id!==p.id){
+   // A deliberate play/share action from any student in this virtual classroom
+   // may replace the current presentation. Routine sync packets cannot take over.
+   if(m.takeover!==true){this.send(socket,{type:'screen-denied',message:'تم تغيير العرض من لاعب آخر'});return}
+   delete existing.p.screen;existing.socket.serializeAttachment(existing.p)
+  }
   // Only metadata is retained in the socket attachment. PDF images are ephemeral relay messages.
   const {image,...meta}=media
   p.screenAt=now;p.screen={...meta,owner:p.id,room:key,at:now}
