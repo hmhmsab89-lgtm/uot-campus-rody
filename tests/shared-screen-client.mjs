@@ -43,8 +43,11 @@ s.frame({},800,500,true);assert.equal(document.getElementById('worldVideoLayer')
 const sameFrame=document.getElementById('worldVideoSurface').children[0]
 assert(!document.getElementById('smartBoardFill').hidden)
 assert(document.getElementById('worldVideoLayer').classList.contains('board-fill'))
-assert.equal(s.toggleBoardFill(),false);assert(!document.getElementById('worldVideoLayer').classList.contains('board-fill'))
-assert.equal(s.toggleBoardFill(),true)
+assert(s.toggleBoardFill());assert.deepEqual(calls.at(-1),{type:'screen-fit',fill:false})
+s.receive({type:'screen-fit',room:'wrong',fill:false});assert(document.getElementById('worldVideoLayer').classList.contains('board-fill'))
+s.receive({type:'screen-fit',room:'test',fill:false});assert(!document.getElementById('worldVideoLayer').classList.contains('board-fill'))
+assert(s.toggleBoardFill());assert.deepEqual(calls.at(-1),{type:'screen-fit',fill:true})
+s.receive({type:'screen-fit',room:'test',fill:true});assert(document.getElementById('worldVideoLayer').classList.contains('board-fill'))
 assert.equal(document.getElementById('worldVideoSurface').children[0],sameFrame,'board fit does not restart shared playback')
 
 assert(sameFrame.src.includes('&mute=0&'),'new shared video requests audible autoplay')

@@ -326,7 +326,11 @@ export function createSmartScreen({send=()=>false,self=()=>null,connected=()=>fa
   $('smartBoardFillLabel').textContent=boardFill?'▣ الحجم الأصلي':'⛶ ملء شاشة العرض'
   worldLayer.classList.toggle('board-fill',available&&boardFill)
  }
- function toggleBoardFill(){if(fillButton.hidden)return false;boardFill=!boardFill;boardFillStatus(true);return boardFill}
+ function toggleBoardFill(){
+  if(fillButton.hidden)return false
+  if(connected()){return send({type:'screen-fit',fill:!boardFill})}
+  boardFill=!boardFill;boardFillStatus(true);return true
+ }
  function applyProjection(projection,matrix){
   if(viewer){
    worldLayer.hidden=false;worldLayer.classList.toggle('mini',false)
@@ -422,7 +426,7 @@ export function createSmartScreen({send=()=>false,self=()=>null,connected=()=>fa
   u?.board?.show(c)
  }
  function clearShared(){
-  worldStop(true);if(sharedBoard)sharedBoard.reset();sharedBoard=null;shared=null;sharedImage=null;sharing=false;clearTimeout(sendTimer);queued=null
+  worldStop(true);boardFill=true;if(sharedBoard)sharedBoard.reset();sharedBoard=null;shared=null;sharedImage=null;sharing=false;clearTimeout(sendTimer);queued=null
   if(!root.hidden&&mode==='youtube')videoStop();buttons()
  }
  function updateClass(u){
@@ -435,6 +439,7 @@ export function createSmartScreen({send=()=>false,self=()=>null,connected=()=>fa
   const u=current(),id=u?String(u.r.id):null
   if(!u||String(m.room)!==id)return
   if(activeClass!==id){clearShared();activeClass=id}
+  if(m.type==='screen-fit'){if(typeof m.fill==='boolean'){boardFill=m.fill;if(!fillButton.hidden)boardFillStatus(true)}return}
   if(m.type==='screen-resend'){if(sharing&&lastPage)publishPDF();return}
   if(m.type!=='screen')return
   if(!m.state){clearShared();if(!root.hidden)info('انتهى العرض المشترك.');return}
@@ -447,6 +452,7 @@ export function createSmartScreen({send=()=>false,self=()=>null,connected=()=>fa
   if(shared.kind==='pdf'&&shared.image){
    if(!sharing){const state=shared,img=new Image();img.onload=()=>{if(shared!==state||String(current()?.r.id)!==id)return;sharedImage=img;u.board.show(img);if(!root.hidden&&mode==='pdf'){showRemotePDF();info('عرض مباشر من لاعب آخر · الصفحة '+shared.page)}};img.src=shared.image}
   }else if(shared.kind==='youtube'){
+   boardFill=shared.fill!==false;if(!fillButton.hidden)boardFillStatus(true)
    if(changedVideo)videoBoard(u)
    if(!sharing&&!root.hidden){if(mode!=='youtube')setMode('youtube');if(videoId!==shared.videoId)startVideo(shared.videoId,shared);else syncPlayer();info('عرض مشترك · اضغط تشغيل الصوت إذا كان المتصفح كاتمه')}
   }
