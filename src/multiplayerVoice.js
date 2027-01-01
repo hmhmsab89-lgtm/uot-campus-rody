@@ -1,6 +1,6 @@
 // Direct WebRTC audio; only participants explicitly joining voice are connected.
 // Listening is receive-only until the user explicitly enables the microphone. Never recorded.
-export function createVoice({send,peers,self,report,onLevel=()=>{}}){
+export function createVoice({send,peers,self,report,onLevel=()=>{},onMicEnded=()=>{}}){
  let stream=null,enabled=false,talking=false,listening=false,micPending=false,micEpoch=0
  const links=new Map()
  // Local-only RMS indicator. No audio is recorded or sent by the meter.
@@ -68,6 +68,8 @@ export function createVoice({send,peers,self,report,onLevel=()=>{}}){
    stream=captured;talking=true
    const track=stream.getAudioTracks()[0]
    if(!track){mute();return false}
+   track.addEventListener?.('ended',()=>{if(stream===captured&&epoch===micEpoch){mute();onMicEnded()}},{once:true})
+
    for(const v of links.values())v.sender?.replaceTrack(track).catch(()=>{})
    startMeter(captured);return true
   }catch{if(epoch===micEpoch){stopMeter();report('تعذّر تشغيل المايك. تأكد من إذن الميكروفون.')}return false}
