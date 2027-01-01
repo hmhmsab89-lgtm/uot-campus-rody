@@ -1,12 +1,42 @@
 // Direct WebRTC audio; only participants explicitly joining voice are connected.
 // Listening is receive-only until the user explicitly enables the microphone. Never recorded.
-export function createVoice({send,peers,self,report}){
+export function createVoice({send,peers,self,report,onLevel=()=>{}}){
  let stream=null,enabled=false,talking=false,listening=false,micPending=false,micEpoch=0
  const links=new Map()
+ // Local-only RMS indicator. No audio is recorded or sent by the meter.
+ let meterContext=null,meterSource=null,meterNode=null,meterTimer=null,meterLevel=0
+ function stopMeter(){
+  clearInterval(meterTimer);meterTimer=null
+  try{meterSource?.disconnect();meterNode?.disconnect()}catch{}
+  meterSource=null;meterNode=null
+  const ctx=meterContext;meterContext=null;try{ctx?.close?.().catch(()=>{})}catch{}
+  meterLevel=0;onLevel(0)
+ }
+ function prepareMeter(){
+  const Context=globalThis.AudioContext||globalThis.webkitAudioContext
+  if(!Context)return
+  try{meterContext=new Context();meterContext.resume().catch(()=>{})}catch{meterContext=null}
+ }
+ function startMeter(captured){
+  if(!meterContext)return
+  try{
+   meterSource=meterContext.createMediaStreamSource(captured);meterNode=meterContext.createAnalyser()
+   meterNode.fftSize=256;meterSource.connect(meterNode)
+   const buffer=new Float32Array(meterNode.fftSize)
+   meterTimer=setInterval(()=>{
+    if(!talking||!meterNode||meterContext?.state!=='running'){meterLevel=0;onLevel(0);return}
+    meterNode.getFloatTimeDomainData(buffer)
+    let sum=0;for(const sample of buffer)sum+=sample*sample
+    const rms=Math.sqrt(sum/buffer.length),target=Math.max(0,Math.min(1,(rms-.014)*8))
+    meterLevel=Math.max(target,meterLevel*.65);if(meterLevel<.025)meterLevel=0
+    onLevel(meterLevel)
+   },70)
+  }catch{stopMeter()}
+ }
  const audioSupported=()=>!!window.RTCPeerConnection
  function drop(id){const v=links.get(id);if(!v)return;v.pc.close();v.audio?.remove();links.delete(id)}
  function stopTracks(){
-  ++micEpoch;micPending=false;talking=false
+  ++micEpoch;micPending=false;talking=false;stopMeter()
   stream?.getTracks().forEach(t=>t.stop());stream=null
   for(const v of links.values())v.sender?.replaceTrack(null).catch(()=>{})
  }
@@ -31,7 +61,7 @@ export function createVoice({send,peers,self,report}){
   if(!value){mute();return false}
   if(talking||micPending)return talking
   if(!navigator.mediaDevices?.getUserMedia){report('المايك غير متاح بهذا المتصفح');return false}
-  const epoch=++micEpoch;micPending=true
+  const epoch=++micEpoch;micPending=true;prepareMeter()
   try{
    const captured=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false})
    if(!enabled||epoch!==micEpoch){captured.getTracks().forEach(t=>t.stop());return false}
@@ -39,8 +69,8 @@ export function createVoice({send,peers,self,report}){
    const track=stream.getAudioTracks()[0]
    if(!track){mute();return false}
    for(const v of links.values())v.sender?.replaceTrack(track).catch(()=>{})
-   return true
-  }catch{if(epoch===micEpoch)report('تعذّر تشغيل المايك. تأكد من إذن الميكروفون.');return false}
+   startMeter(captured);return true
+  }catch{if(epoch===micEpoch){stopMeter();report('تعذّر تشغيل المايك. تأكد من إذن الميكروفون.')}return false}
   finally{if(epoch===micEpoch)micPending=false}
  }
  async function configureSender(v,transceiver){

@@ -26,7 +26,7 @@ export function createMultiplayer({show,close,notice,getState,onJoin,onPiano=()=
  let voiceConfirmed=false,voicePending=false,seat=null,lectureHost=null,presentationOwner=null
  function applySeat(holder){seat=holder||null;onSeat(seat,!!seat&&seat.id===id)}
  const report=m=>{el('onlineStatus').textContent=m}
- const voice=createVoice({send,peers:()=>new Map([...peers].filter(([i])=>!blocked.has(i))),self:()=>id,report})
+ const voice=createVoice({send,peers:()=>new Map([...peers].filter(([i])=>!blocked.has(i))),self:()=>id,report,onLevel:level=>{const mic=el('onlineVoiceHud');mic.classList.toggle('speaking',level>.025);mic.style?.setProperty('--mic-level',level.toFixed(3));mic.style?.setProperty('--mic-glow',(level*9).toFixed(1)+'px')}})
  function send(payload){if(ws?.readyState!==WebSocket.OPEN)return false;try{ws.send(JSON.stringify(payload));return true}catch{return false}}
  function setStatus(state){
   const connected=state==='connected'
