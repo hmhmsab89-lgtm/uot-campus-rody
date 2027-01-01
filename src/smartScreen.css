@@ -44,3 +44,13 @@ body.football #smartWorldSound{display:none!important}
 @media(max-width:520px){#smartPdfZoom input[type=range]{flex:1 1 82px;max-width:125px}#smartPdfZoom button{font-size:11px;padding:5px 7px}}
 
 #worldVideoSurface .world-pdf{display:block;width:100%;height:100%;pointer-events:none;image-rendering:auto}
+
+#loungeShare{pointer-events:auto;display:flex;align-items:center;gap:7px;min-height:38px;padding:7px 12px;border:1px solid #b5ebc2;border-radius:9px;color:#eaffea;background:#254c3eea;font-weight:700;font-size:13px;touch-action:manipulation}
+#loungeShare kbd{font:700 12px/1 system-ui;background:#0d2320;color:white;border:1px solid #abdfc7;border-radius:4px;padding:4px}
+#worldVideoSurface video.lecture-video{display:block;width:100%;height:100%;background:#10191d;object-fit:contain;pointer-events:none}
+body.football #loungeShare{display:none!important}
+
+#loungeWatch{pointer-events:auto;display:flex;align-items:center;gap:7px;min-height:38px;padding:7px 12px;border:1px solid #bddbd5;border-radius:9px;color:#eafff8;background:#203c45ee;font-weight:700;font-size:13px;touch-action:manipulation}
+#loungeWatch kbd{font:700 12px/1 system-ui;background:#112329;color:white;border:1px solid #abdfc7;border-radius:4px;padding:4px}
+body.lounge-watch #hud{visibility:hidden!important}
+body.football #loungeWatch{display:none!important}

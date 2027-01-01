@@ -49,7 +49,7 @@ export function createSmartScreen({send=()=>false,self=()=>null,connected=()=>fa
  let player=null,videoId=null,videoGen=0,serverDelta=0,videoTimer=null
  let pdfView=defaultPdfView(),viewRect=null,viewTimer=null,sharpTimer=null,sharpTask=null,sharpRev=0;const pdfFingers=new Map()
  const worldLayer=$('worldVideoLayer'),worldSurface=$('worldVideoSurface'),soundButton=$('smartWorldSound')
- let worldPlayer=null,worldId=null,worldGen=0,worldVisible=false,worldMuted=true,worldSyncAt=0,worldFailedId=null,worldPdf=null,worldPdfSource=null,worldPdfVersion=-1
+ let worldPlayer=null,worldId=null,worldGen=0,worldVisible=false,worldMuted=true,worldSyncAt=0,worldFailedId=null,worldPdf=null,worldPdfSource=null,worldPdfVersion=-1,lectureStream=null,lectureVideo=null
  const info=text=>status.textContent=text
  const isRemote=()=>!!shared&&shared.owner!==self()
  const sharedTime=s=>Math.max(0,(s.seconds||0)+(s.playing?Math.max(0,Date.now()+serverDelta-s.at)/1000:0))
@@ -202,7 +202,7 @@ export function createSmartScreen({send=()=>false,self=()=>null,connected=()=>fa
  function worldStop(resetAudio=false){
   ++worldGen
   try{worldPlayer?.destroy()}catch{}
-  worldPlayer=null;worldId=null;worldPdf=null;worldPdfSource=null;worldPdfVersion=-1;worldVisible=false;worldLayer.hidden=true;worldLayer.classList.remove('mini');worldLayer.style.clipPath='none';worldSurface.style.clipPath='none';worldSurface.style.transformOrigin='0 0';soundButton.hidden=true;worldSurface.replaceChildren()
+  worldPlayer=null;worldId=null;lectureVideo=null;worldPdf=null;worldPdfSource=null;worldPdfVersion=-1;worldVisible=false;worldLayer.hidden=true;worldLayer.classList.remove('mini');worldLayer.style.clipPath='none';worldSurface.style.clipPath='none';worldSurface.style.transformOrigin='0 0';soundButton.hidden=true;worldSurface.replaceChildren()
   if(resetAudio){worldMuted=true;worldFailedId=null}
  }
  function worldSync(force=false){
@@ -238,9 +238,18 @@ export function createSmartScreen({send=()=>false,self=()=>null,connected=()=>fa
   worldSurface.style.transformOrigin=matrix&&projection.origin?projection.origin.map(n=>n+'px').join(' '):'0 0'
   worldSurface.style.transform=matrix?'matrix3d('+matrix.join(',')+')':'none'
  }
+ function setLectureStream(stream){if(stream===lectureStream)return;worldStop();lectureStream=stream||null}
  function frame(camera,w,h,visible){
   const u=current(),id=u?String(u.r.id):null,inRoom=visible&&root.hidden&&!document.hidden&&u
-  if(!inRoom){if(worldId||worldPdf)worldStop();return}
+  if(!inRoom){if(worldId||worldPdf||lectureVideo)worldStop();return}
+  if(lectureStream&&id==='G02'){
+   const projection=u.board?.project?.(camera,w,h),matrix=Array.isArray(projection)?screenMatrix(projection):projection?.matrix
+   if(!lectureVideo){
+    worldStop();lectureVideo=document.createElement('video');lectureVideo.className='lecture-video';lectureVideo.muted=true;lectureVideo.autoplay=true;lectureVideo.playsInline=true;lectureVideo.srcObject=lectureStream;worldSurface.append(lectureVideo)
+    lectureVideo.play?.().catch(()=>{})
+   }
+   applyProjection(projection,matrix);soundButton.hidden=true;return
+  }
   const hereShared=shared&&id===String(shared.room??id)?shared:null
   const localPDF=room===id&&!hereShared?lastPage:null
   const pdfSource=hereShared?.kind==='pdf'?(sharing?lastPage?.canvas:sharedImage):localPDF?localPDF.canvas:null
@@ -264,7 +273,7 @@ export function createSmartScreen({send=()=>false,self=()=>null,connected=()=>fa
   soundButton.hidden=false;$('smartWorldSoundLabel').textContent=worldMuted?'🔊 صوت الشاشة':'🔇 كتم الشاشة'
   if(returning||Date.now()-worldSyncAt>1400){worldSyncAt=Date.now();worldSync(returning)}
  }
- document.addEventListener?.('visibilitychange',()=>{if(document.hidden&&(worldId||worldPdf))worldStop()})
+ document.addEventListener?.('visibilitychange',()=>{if(document.hidden&&(worldId||worldPdf||lectureVideo))worldStop()})
  function toggleWorldSound(){
   if(!worldVisible||!worldPlayer)return false
   try{worldMuted=!worldMuted;if(worldMuted)worldPlayer.mute();else{worldPlayer.unMute();worldSync(true)}$('smartWorldSoundLabel').textContent=worldMuted?'🔊 صوت الشاشة':'🔇 كتم الشاشة';return true}catch{return false}
@@ -352,5 +361,5 @@ export function createSmartScreen({send=()=>false,self=()=>null,connected=()=>fa
   else setMode(mode)
   $('smartTitle').textContent='شاشة القاعة · '+name;buttons()
  }
- return {open,close(){if(sharing&&mode==='youtube'&&player)hostVideoState();videoStop()},receive,updateClass,frame,hideWorld(){worldStop()},toggleWorldSound,get hasShared(){return !!shared},get active(){return !root.hidden}}
+ return {open,close(){if(sharing&&mode==='youtube'&&player)hostVideoState();videoStop()},receive,updateClass,frame,setLectureStream,hideWorld(){worldStop()},toggleWorldSound,get hasShared(){return !!shared},get active(){return !root.hidden}}
 }

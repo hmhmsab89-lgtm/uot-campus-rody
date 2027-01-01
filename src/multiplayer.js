@@ -20,7 +20,7 @@ function createAvatar(name,id,avatar){
 }
 function releaseAvatar(a){a.root.removeFromParent();a.texture.dispose();a.label.material.dispose();a.student.dispose();if(a.teamDisc){a.teamDisc.geometry.dispose();a.teamDisc.material.dispose()}}
 
-export function createMultiplayer({show,close,notice,getState,onJoin,onPiano=()=>{},onSeat=()=>{},onPianoNote=()=>{},onGesture=()=>{},onFootball=()=>{},onScreen=()=>{}}){
+export function createMultiplayer({show,close,notice,getState,onJoin,onPiano=()=>{},onSeat=()=>{},onPianoNote=()=>{},onGesture=()=>{},onFootball=()=>{},onScreen=()=>{},onLounge=()=>{}}){
  const peers=new Map(),avatars=new Map(),blocked=new Set()
  let ws=null,id=null,room='',nickname='',joined=false,requested=false,attempt=0,retry=null,watchdog=null,endpoint='',lastPos='',unread=0,roomToken='',roomKind='public',mode='public',busy=false,spawned=false,autoStarted=false,joinEpoch=0,avatarChoice='male'
  let voiceConfirmed=false,voicePending=false,seat=null
@@ -67,7 +67,7 @@ export function createMultiplayer({show,close,notice,getState,onJoin,onPiano=()=
    const chat=el('onlineMessages');chat.append(line);while(chat.children.length>100)chat.firstElementChild.remove();chat.scrollTop=chat.scrollHeight
    if(el('onlinePanel').hidden&&msg.id!==id){unread++;setStatus('connected')}
  }
- function clearPeers(){for(const a of avatars.values())releaseAvatar(a);avatars.clear();peers.clear();blocked.clear();id=null;onScreen({type:'screen-reset'})}
+ function clearPeers(){for(const a of avatars.values())releaseAvatar(a);avatars.clear();peers.clear();blocked.clear();id=null;onScreen({type:'screen-reset'});onLounge({type:'lounge-reset'})}
  function resetVoice(){voice.stop(false);voiceConfirmed=false;voicePending=false;setStatus(joined?'connected':'idle')}
  async function loadEndpoint(){
   if(endpoint)return endpoint
@@ -88,11 +88,13 @@ export function createMultiplayer({show,close,notice,getState,onJoin,onPiano=()=
    if(m.type==='welcome'){
     clearTimeout(watchdog);clearPeers();id=m.id;for(const p of m.peers||[])if(p.id!==id)peers.set(p.id,p)
     joined=true;requested=true;attempt=0;lastPos='';el('onlineRoomCode').textContent=room;el('onlineRoomKind').textContent=roomKind==='public'?'الساحة العامة':'الغرفة الخاصة';el('onlineRoomCode').hidden=roomKind==='public';roster();report('متصل الآن · المايك مكتوم افتراضياً')
-    if(!spawned){spawned=true;onJoin(Number.isInteger(m.slot)?m.slot:0)}onPiano(true,m.piano??null,m.serverNow);applySeat(m.seat);if(m.football)onFootball(m.football);return
+    if(!spawned){spawned=true;onJoin(Number.isInteger(m.slot)?m.slot:0)}onPiano(true,m.piano??null,m.serverNow);applySeat(m.seat);if(m.football)onFootball(m.football);onLounge({type:'lounge-door',open:m.loungeDoor!==false});onLounge({type:'lecture-stream',host:m.lectureHost||null});return
    }
    if(!joined)return
    if(m.type==='football'){onFootball(m);return}
    if(['screen','screen-resend','screen-denied'].includes(m.type)){onScreen(m);return}
+   if(m.type==='lounge-chair'){const peer=peers.get(m.id);if(peer)peer.chair=m.chair||null;onLounge(m);return}
+   if(['lounge-door','lounge-denied','lecture-stream','lecture-signal'].includes(m.type)){onLounge(m);return}
    if(m.type==='gesture'&&validEmote(m.kind)){
     const p=peers.get(m.id)
     if(p&&!blocked.has(m.id)){p.gesture={kind:m.kind,start:performance.now()};const state=getState()
@@ -103,9 +105,9 @@ export function createMultiplayer({show,close,notice,getState,onJoin,onPiano=()=
    if(m.type==='piano-note'){if(seat?.id===m.id)onPianoNote(m.note,m.on,m.velocity);return}
    if(m.type==='seat'){applySeat(m.holder);return}
    if(m.type==='piano'){onPiano(true,m.state,m.serverNow);return}
-   if(m.type==='peer'){peers.set(m.peer.id,m.peer);roster();voice.sync()}
+   if(m.type==='peer'){peers.set(m.peer.id,m.peer);roster();voice.sync();onLounge({type:'lounge-peers'})}
    if(m.type==='move'&&peers.has(m.id)){peers.get(m.id).pos=m.pos}
-   if(m.type==='leave')removePeer(m.id)
+   if(m.type==='leave'){removePeer(m.id);onLounge({type:'lounge-peers'})}
    if(m.type==='chat')addChat(m)
    if(m.type==='voice'){
     if(m.id===id){voiceConfirmed=m.enabled;voicePending=false;voice.sync();setStatus('connected')}
@@ -216,14 +218,14 @@ export function createMultiplayer({show,close,notice,getState,onJoin,onPiano=()=
    const pos={x:Math.round(state.x*20)/20,y:Math.round(state.y*20)/20,z:Math.round(state.z*20)/20,yaw:Math.round(state.yaw*20)/20,zone:state.zone,phone:state.phone===true}
    const s=JSON.stringify(pos);if(s!==lastPos){if(send({type:'move',pos})){lastPos=s}}
  },200)
- function frame(dt,world,zone,teams=null,sportView=null){
+ function frame(dt,world,zone,teams=null,sportView=null,hideNames=false){
   for(const [peerId,p] of peers){
    if(seat?.id===peerId||!p.pos||!(p.pos.zone===zone||sportView&&((zone===11&&p.pos.zone===-1)||(zone===-1&&p.pos.zone===11)))){const a=avatars.get(peerId);if(a)a.root.visible=false;continue}
    const pos=p.pos.zone===11&&sportView?{...p.pos,x:p.pos.x+sportView.x,z:p.pos.z+sportView.z}:p.pos
    let a=avatars.get(peerId)
    if(!a){a=createAvatar(p.name,p.id,p.avatar);a.root.position.set(pos.x,pos.y,pos.z);avatars.set(peerId,a)}
    if(a.root.parent!==world)world.add(a.root)
-   a.root.visible=true
+   a.root.visible=true;a.label.visible=!hideNames
    if(teams){
     if(!a.teamDisc){a.teamDisc=new T.Mesh(new T.RingGeometry(.30,.39,24),new T.MeshBasicMaterial({color:0xffffff,side:T.DoubleSide}));a.teamDisc.rotation.x=-Math.PI/2;a.teamDisc.position.y=.035;a.root.add(a.teamDisc)}
     const team=teams.get(peerId);a.teamDisc.visible=team==='blue'||team==='red';if(a.teamDisc.visible)a.teamDisc.material.color.set(team==='blue'?0x4ea7ff:0xff626a)
@@ -234,11 +236,11 @@ export function createMultiplayer({show,close,notice,getState,onJoin,onPiano=()=
    a.root.rotation.y=onlineAvatarYaw(p.pos.yaw)
    const g=p.gesture,progress=g?(performance.now()-g.start)/EMOTE_DURATION:1
    if(progress>=1&&g)delete p.gesture
-   a.student.update(dt,Math.min(3,dist*10),g&&progress<1?{kind:g.kind,progress}:null,p.pos.phone===true&&p.pos.zone!==11)
+   a.student.update(dt,Math.min(3,dist*10),g&&progress<1?{kind:g.kind,progress}:null,p.pos.phone===true&&p.pos.zone!==11,!!p.chair)
   }
  }
  setStatus('idle')
- return {open,leave,frame,autoPublic,get selfId(){return id},sendScreen(payload){return joined&&['screen-share','screen-stop','screen-request'].includes(payload?.type)&&send(payload)},sendFootball(payload){return joined&&['football-watch','football-team','football-poll','football-restart'].includes(payload?.type)&&send(payload)},
+ return {open,leave,frame,autoPublic,get selfId(){return id},get loungePeers(){return [...peers.values()].map(p=>({id:p.id,chair:p.chair||null}))},sendLounge(payload){return joined&&['lounge-chair','lounge-door','lecture-stream','lecture-signal'].includes(payload?.type)&&send(payload)},sendScreen(payload){return joined&&['screen-share','screen-stop','screen-request'].includes(payload?.type)&&send(payload)},sendFootball(payload){return joined&&['football-watch','football-team','football-poll','football-restart'].includes(payload?.type)&&send(payload)},
   nearbyPeer(state=getState()){let best=null;for(const p of peers.values())if(!blocked.has(p.id)&&nearVirtual(state,p.pos)){const d=Math.hypot(state.x-p.pos.x,state.z-p.pos.z);if(!best||d<best.distance)best={id:p.id,name:p.name,distance:d}}return best},
   sendGesture(kind,target){return joined&&validEmote(kind)&&send({type:'gesture',kind,target})},requestSeat(occupy){return joined&&send({type:'seat',occupy})},get pianist(){return seat},get selfSeated(){return !!seat&&seat.id===id},playPiano(track){return joined&&send({type:'piano',track})},sendNote(note,on,velocity){return joined&&!!seat&&seat.id===id&&send({type:'piano-note',note,on,velocity})},resetAuto(){autoStarted=false},get connected(){return joined},destroy(){clearInterval(timer);leave()}}
 }

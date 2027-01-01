@@ -5,7 +5,8 @@ import {createPeople} from './people.js'
 import {createGuide} from './route.js'
 import {createPlant} from './pot.js'
 import {populateClass} from './classmates.js'
-import {furnishRoom,lessonBoard} from './classrooms.js'
+import {furnishRoom,lessonBoard,furnishLounge,createLoungeDoor} from './classrooms.js'
+import {LOUNGE_ID} from '../multiplayer/lounge-rules.mjs'
 import {furnishOffice} from './offices.js'
 
 const wall=0xfff7ed, trim=0x292529, brass=0xd2ad66, steel=0x38393c
@@ -162,9 +163,8 @@ function hallway(group,m,f,solid,view){
     for(const s of [-1,1]){
       line(x+s*3,-7.25,4,.24)
       box(x+s*.995,1.21,-7.25,.125,2.42,.31,0x80513a,m.wood)
-      box(x+s*.947,1.18,-7.885,.065,2.35,1.03,0xa06942,m.wood)
+      if(r.id!==LOUNGE_ID){box(x+s*.947,1.18,-7.885,.065,2.35,1.03,0xa06942,m.wood);box(x+s*.88,1.11,-8.22,.09,.054,.22,brass,m.metal)}
       solid(x+s*.947,-7.88,.077,1.04)
-      box(x+s*.88,1.11,-8.22,.09,.054,.22,brass,m.metal)
     }
     box(x,2.88,-7.25,2,1.04,.24,wall)
     box(x,2.395,-7.25,2.12,.105,.31,0x774731)
@@ -257,7 +257,7 @@ export function createInterior(materials,view){
   key.position.set(-6,7,3);scene.add(ambient,key)
   const fill=new T.DirectionalLight(0xffead1,.62)
   fill.position.set(4,1,-3);scene.add(fill)
-  const template=shell(m), furniture=new Map(), store=new Map()
+  const template=shell(m), furniture=new Map(), store=new Map();let loungeDoorOpen=true,loungeDoor=null,lastTime=0
   function floor(index){
     if(store.has(index))return store.get(index)
     const root=new T.Group(),hall=new T.Group(),steps=new T.Group()
@@ -272,6 +272,11 @@ export function createInterior(materials,view){
       for(const [x,z,w,d] of [[5,0,.24,10],[-5,0,.24,10],[0,-5,10,.24]])solid(x+r.x,z+r.z,w,d)
       const place=(x,z,w,d)=>solid(x+r.x,z+r.z,w,d)
       if(r.office)return {unit,r,animate:furnishOffice(unit,m,place,r.type)}
+      if(r.id===LOUNGE_ID){
+        const seat=furnishLounge(unit,m,place),board=lessonBoard(unit,m,r)
+        loungeDoor=createLoungeDoor(unit,m);loungeDoor.setOpen(loungeDoorOpen)
+        return {unit,r,seat,board,animate:null}
+      }
       if(!furniture.has(r.type)){
         const model=new T.Group(),boxes=[]
         const seat=furnishRoom(model,m,(...a)=>boxes.push(a),r.type)
@@ -291,6 +296,7 @@ export function createInterior(materials,view){
     return data
   }
   function update(index,p,time){
+    const dt=Math.max(0,Math.min(.10,time-lastTime));lastTime=time;loungeDoor?.update(dt)
     const onSteps=p.x< -3.34&&p.x> -8.26&&p.z> -2.55
     const stairVisible=p.z> -7.75&&p.x<1
     floor(index)
@@ -311,7 +317,7 @@ export function createInterior(materials,view){
       }
     }
   }
-  return {scene,floor,update,setNight(n){
+  return {scene,floor,update,setLoungeDoor(open){loungeDoorOpen=!!open;loungeDoor?.setOpen(loungeDoorOpen)},setNight(n){
     ambient.intensity=2.24+.18*n;key.intensity=1.1+.1*n;fill.intensity=.62+1.25*n
   }}
 }

@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { kit, seeded, surface } from './kit.js'
 import {projectClippedScreen} from './screenProjection.js'
+import {LOUNGE_ID,loungeChairs,LECTURER} from '../multiplayer/lounge-rules.mjs'
 
 // Coordinates are relative to the room centre. The entrance is at +Z, the
 // teaching wall at -Z. All the desks in a room share a few batched materials.
@@ -46,6 +47,7 @@ const examples={
   404:['Ready queue','Scheduler','CPU']
 }
 export function lessonBoard(unit,materials,room){
+  const large=room.id===LOUNGE_ID,bw=large?5.56:5.30,bh=large?1.96:1.87
   const panel=print('board'+room.id,896,320,(g,w,h)=>{
     g.fillStyle=gradient(g,w,h,['#c6c6bf','#ecece8','#c0c2bd','#e6e6df'])
     g.fillRect(0,0,w,h)
@@ -74,14 +76,14 @@ export function lessonBoard(unit,materials,room){
     g.beginPath();g.moveTo(-106,168);g.quadraticCurveTo(-22,173,105,165);g.stroke()
   })
   const k=kit(unit,materials)
-  k.face(0,2.085,-4.76,5.30,1.87,panel)
+  k.face(0,2.085,-4.76,bw,bh,panel)
   k.done()
   let display=null,texture=null,boardCanvas=null
   function show(source){
     if(!display){
       boardCanvas=document.createElement('canvas');boardCanvas.width=2560;boardCanvas.height=900
       texture=new T.CanvasTexture(boardCanvas);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=8;texture.minFilter=T.LinearMipmapLinearFilter;texture.magFilter=T.LinearFilter
-      display=new T.Mesh(new T.PlaneGeometry(5.30,1.87),new T.MeshBasicMaterial({map:texture,toneMapped:false}))
+      display=new T.Mesh(new T.PlaneGeometry(bw,bh),new T.MeshBasicMaterial({map:texture,toneMapped:false}))
       display.position.set(0,2.085,-4.747);unit.add(display)
     }
     const g=boardCanvas.getContext('2d'),w=boardCanvas.width,h=boardCanvas.height
@@ -94,7 +96,7 @@ export function lessonBoard(unit,materials,room){
     const eye=unit.worldToLocal(camera.getWorldPosition(new T.Vector3()))
     if(eye.z<=-4.746+.001)return null
     const matrix=new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(unit.matrixWorld)
-    const corners=[[-2.65,.935],[2.65,.935],[2.65,-.935],[-2.65,-.935]].map(([x,y])=>new T.Vector4(x,2.085+y,-4.746,1).applyMatrix4(matrix))
+    const corners=[[-bw/2,bh/2],[bw/2,bh/2],[bw/2,-bh/2],[-bw/2,-bh/2]].map(([x,y])=>new T.Vector4(x,2.085+y,-4.746,1).applyMatrix4(matrix))
     return projectClippedScreen(corners,w,h)
   }
   return {show,project,reset(){if(display)display.visible=false}}
@@ -152,7 +154,7 @@ function keyboard(){
     }
   })
 }
-function classroomShell(k,m,solid,type){
+function classroomShell(k,m,solid,type,lounge=false){
   const {box,beam,face,flat,cyl,shadow}=k
   const daylight=print('windowLight',128,128,(g,w,h)=>{
     const halo=g.createRadialGradient(w/2,h/2,0,w/2,h/2,64)
@@ -211,8 +213,8 @@ function classroomShell(k,m,solid,type){
   })
   box(3.53,1.793,-4.818,1.361,1.144,.1,steel)
   face(3.53,1.793,-4.76,1.298,1.082,notice)
-  box(0,2.085,-4.821,5.39,1.96,.102,steel,m.metal)
-  box(0,1.105,-4.705,5.39,.038,.143,chrome,m.metal)
+  box(0,2.085,-4.821,lounge?5.65:5.39,lounge?2.05:1.96,.102,steel,m.metal)
+  box(0,lounge?1.06:1.105,-4.705,lounge?5.65:5.39,.038,.143,chrome,m.metal)
   box(.91,1.145,-4.697,.142,.054,.065,0x4a6273)
   for(let i=0;i<3;i++)box(.54-i*.186,1.14,-4.687,.15,.022,.022,[0x3b5272,0x9f2b28,ink][i])
   box(.01,2.951,-.82,.058,.89,.066,ink)
@@ -232,9 +234,11 @@ function classroomShell(k,m,solid,type){
   box(-3.59,.981,-3.493,.061,.255,.061,ink)
   box(-3.59,1.094,-3.49,.593,.352,.054,0x2b3032)
   for(let i=0;i<3;i++)box(-2.84,.83+i*.032,-3.53,.297,.03,.213,[0x6e948e,0xf1e7cf,0x344662][i])
-  cyl(-3.265,.233,-4.27,.04,.46,steel,m.metal)
-  cyl(-3.265,.455,-4.27,.218,.071,ink)
-  cyl(-3.265,.034,-4.27,.201,.037,steel,m.metal)
+  if(!lounge){
+    cyl(-3.265,.233,-4.27,.04,.46,steel,m.metal)
+    cyl(-3.265,.455,-4.27,.218,.071,ink)
+    cyl(-3.265,.034,-4.27,.201,.037,steel,m.metal)
+  }
   solid(-3.29,-3.838,1.87,1.295)
 }
 
@@ -471,4 +475,32 @@ export function furnishRoom(group,materials,solid,type){
   if(type==='robot'||type==='desktop')hardwarePanel(k)
   k.done()
   return {seat:[1.42,-.98],yaw:0}
+}
+
+// Lounge-only fittings: preserve the teaching desk and screen, replace student
+// workstations with a fictional seating arrangement. No actual campus seating plan.
+export function furnishLounge(group,materials,solid){
+ const k=kit(group,materials)
+ classroomShell(k,materials,solid,'desktop',true)
+ for(const chair of loungeChairs){
+  k.origin(chair.x,chair.z,chair.yaw)
+  studyChair(k,materials,0,0)
+  k.origin()
+  if(chair.id!==LECTURER)solid(chair.x,chair.z,.48,.48)
+ }
+ k.done()
+ return {seat:[loungeChairs[0].x,loungeChairs[0].z],yaw:0}
+}
+export function createLoungeDoor(unit,m){
+ const pivots=[]
+ for(const sign of [-1,1]){
+  const pivot=new T.Group();pivot.position.set(sign*.947,0,4.98);unit.add(pivot)
+  const b=kit(pivot,m)
+  b.box(-sign*.46,1.18,0,.92,2.35,.065,0xa06942,m.wood)
+  b.box(-sign*.78,1.11,.056,.145,.054,.076,0xd2ad66,m.metal)
+  b.done();pivots.push({pivot,sign})
+ }
+ let target=1,amount=1;const apply=()=>{for(const {pivot,sign} of pivots)pivot.rotation.y=-sign*amount*Math.PI/2}
+ apply()
+ return {setOpen(open){target=open?1:0},update(dt){amount+=(target-amount)*(1-Math.exp(-8*dt));apply()}}
 }

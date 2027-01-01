@@ -681,7 +681,7 @@ export function createOnlineStudent(styleIndex,avatar='auto'){
  const style=onlineStyle(styleIndex,avatar),person=buildStudent(style,characterMaterial())
  const {mesh,hip,chest,head,limbs}=person
  mesh.castShadow=false
- let phase=0,phoneAmount=0,phoneProp=null
+ let phase=0,phoneAmount=0,phoneProp=null,sitAmount=0
  // Only a generic handset is shown: no personal screen pixels or content.
  function makePhone(){
   const prop=new THREE.Group();prop.name='OnlinePhone';prop.visible=false
@@ -694,11 +694,12 @@ export function createOnlineStudent(styleIndex,avatar='auto'){
   return prop
  }
  const target=new THREE.Vector3(),dir=new THREE.Vector3(),bend=new THREE.Vector3(),elbow=new THREE.Vector3(),armDir=new THREE.Vector3(),qUpper=new THREE.Quaternion(),qArm=new THREE.Quaternion(),baseArm=new THREE.Vector3(),baseForearm=new THREE.Vector3()
- function update(dt,speed,gesture=null,usingPhone=false){
+ function update(dt,speed,gesture=null,usingPhone=false,sitting=false){
+  sitAmount+=(Number(sitting===true)-sitAmount)*(1-Math.exp(-12*dt));if(sitting)speed=0
   const moving=clamp(speed/1.5,0,1), pace=Math.min(2.3,Math.max(.8,speed))*3.1
   phase+=dt*pace
   const wave=sin(phase)
-  hip.position.y=.927+.022*Math.abs(wave)*moving
+  hip.position.y=.927-.385*sitAmount+.022*Math.abs(wave)*moving
   chest.rotation.y=.08*wave*moving
   phoneAmount+=(Number(usingPhone===true)-phoneAmount)*(1-Math.exp(-10*dt))
   if(usingPhone&&!phoneProp)phoneProp=makePhone()
@@ -706,7 +707,7 @@ export function createOnlineStudent(styleIndex,avatar='auto'){
   head.rotation.x=.015*sin(phase*.5)+.42*phoneAmount
   for(const {s,thigh,calf,foot,upper,arm} of limbs){
    const swing=s*wave*moving
-   thigh.rotation.x=.30*swing;calf.rotation.x=.33*Math.max(0,-swing);foot.rotation.x=-.14*swing
+   thigh.rotation.x=.30*swing-1.52*sitAmount;calf.rotation.x=.33*Math.max(0,-swing)+1.52*sitAmount;foot.rotation.x=-.14*swing
    upper.rotation.set(-.31*swing,0,.04*s);arm.rotation.set(-.12-.15*Math.max(0,-swing),0,0)
    if(gesture&&['wave','clap'].includes(gesture.kind)){
     const t=clamp(gesture.progress,0,1),b=ease(clamp(Math.min(t*6,(1-t)*6)))
