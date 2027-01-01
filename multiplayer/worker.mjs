@@ -1,3 +1,4 @@
+import {LOUNGE_ID,LECTURER,loungeChair,chairPosition,nearLoungeChair,nearLoungeDoor} from './lounge-rules.mjs'
 import {classroomKey,screenPayload,MAX_SCREEN_PACKET} from './screen-rules.mjs'
 import {nearVirtual,nearVirtualMusician,validEmote} from './social-rules.mjs'
 import {FOOTBALL,insideFootball,footballSpawn,teamChoice,freshFootball,footballMembers,reconcileFootball,advanceFootball,touchFootball} from './football-rules.mjs'
@@ -17,7 +18,7 @@ const PIANO_TRACKS=Object.freeze({'private-interstellar':159.87,'private-floatin
 const allowedOrigin=(origin,env)=>origin==='https://hmhmsab89-lgtm.github.io'||(env.DEV_ORIGIN&&origin===env.DEV_ORIGIN)
 const text=(v,n)=>typeof v==='string'?v.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g,'').trim().slice(0,n):''
 const avatarChoice=v=>v==='female'?'female':v==='male'?'male':'auto'
-const publicPeer=p=>({id:p.id,name:p.name,voice:p.voice,pos:p.pos,avatar:avatarChoice(p.avatar)})
+const publicPeer=p=>({id:p.id,name:p.name,voice:p.voice,pos:p.pos,avatar:avatarChoice(p.avatar),chair:p.loungeChair||null})
 const finite=n=>typeof n==='number'&&Number.isFinite(n)
 export function validPosition(p){
  if(!p||!['x','y','z','yaw'].every(k=>finite(p[k])))return null
@@ -109,6 +110,49 @@ export class CampusRoom {
    this.sportPublish(state,now,undefined,before&&state.rev===before.rev?ws:null)
   }
  }
+ loungeDoorState(){return this.sockets().map(s=>s.deserializeAttachment()?.loungeDoor).filter(Boolean).sort((a,b)=>b.at-a.at)[0]?.open??true}
+ lectureHost(except){return this.peers(except).find(p=>p.loungeChair===LECTURER&&p.lectureSharing===true)||null}
+ releaseChair(ws,p){
+  if(!p.loungeChair)return
+  if(p.lectureSharing){delete p.lectureSharing;this.broadcast({type:'lecture-stream',host:null})}
+  delete p.loungeChair;ws.serializeAttachment(p);this.broadcast({type:'lounge-chair',id:p.id,chair:null})
+ }
+ loungeMessage(ws,p,m,now){
+  if(m.type==='lounge-door'){
+   // Pure animation state only; no locking, physical passage or navigation changes.
+   if(!nearLoungeDoor(p.pos)||typeof m.open!=='boolean'||now-(p.doorAt||0)<400)return
+   p.doorAt=now;ws.serializeAttachment(p)
+   for(const other of this.sockets()){const a=other.deserializeAttachment();if(a?.name){a.loungeDoor={open:m.open,at:now};other.serializeAttachment(a)}}
+   this.broadcast({type:'lounge-door',open:m.open});return
+  }
+  if(m.type==='lounge-chair'){
+   if(m.chair===null){this.releaseChair(ws,p);return}
+   const c=loungeChair(m.chair)
+   if(!c||p.seated||p.loungeChair||!nearLoungeChair(p.pos,c.id)||this.peers(ws).some(o=>o.loungeChair===c.id)){this.send(ws,{type:'lounge-denied',message:'اقترب من كرسي فارغ'});return}
+   p.loungeChair=c.id;p.pos=chairPosition(c.id);p.moveAt=now;ws.serializeAttachment(p)
+   this.broadcast({type:'lounge-chair',id:p.id,chair:c.id});this.broadcast({type:'move',id:p.id,pos:p.pos});return
+  }
+  if(m.type==='lecture-stream'){
+   if(p.loungeChair!==LECTURER||classroomKey(p.pos)!==LOUNGE_ID)return
+   const enable=m.enabled===true
+   if(enable&&this.lectureHost(ws)){this.send(ws,{type:'lounge-denied',message:'المحاضر يعرض حالياً'});return}
+   if(enable){
+    const screen=this.screenHost(LOUNGE_ID)
+    if(screen){delete screen.p.screen;screen.socket.serializeAttachment(screen.p);this.screenBroadcast(LOUNGE_ID,null)}
+    // This same socket could have been the previous presenter.
+    delete p.screen;p.lectureSharing=true
+   }else delete p.lectureSharing
+   ws.serializeAttachment(p);this.broadcast({type:'lecture-stream',host:enable?p.id:null});return
+  }
+  if(m.type==='lecture-signal'){
+   const target=this.sockets().find(s=>s.deserializeAttachment()?.id===m.to),other=target?.deserializeAttachment(),data=m.data
+   if(!target||target===ws||!other?.loungeChair||!p.loungeChair||classroomKey(p.pos)!==LOUNGE_ID||classroomKey(other.pos)!==LOUNGE_ID)return
+   const fromHost=p.lectureSharing===true&&p.loungeChair===LECTURER,toHost=other.lectureSharing===true&&other.loungeChair===LECTURER
+   if(!(fromHost&&other.loungeChair!==LECTURER||toHost&&p.loungeChair!==LECTURER))return
+   if(!data||!['offer','answer','ice'].includes(data.kind)||JSON.stringify(data).length>12000)return
+   ws.serializeAttachment(p);this.send(target,{type:'lecture-signal',from:p.id,data});return
+  }
+ }
  screenHost(key,except){
   if(!key)return null
   for(const socket of this.sockets()){if(socket===except)continue;const p=socket.deserializeAttachment();if(p?.name&&p.screen?.room===key&&classroomKey(p.pos)===key)return {socket,p}}
@@ -139,6 +183,7 @@ export class CampusRoom {
    return
   }
   if(!key)return
+  if(key===LOUNGE_ID&&this.lectureHost()){if(m.type==='screen-share')this.send(socket,{type:'screen-denied',message:'المحاضر يشارك شاشته حالياً'});return}
   if(m.type==='screen-request'){if(now-(p.screenRequestAt||0)<650)return;p.screenRequestAt=now;socket.serializeAttachment(p);this.syncScreen(socket,p);return}
   const media=screenPayload(m);if(!media)return
   if(now-(p.screenAt||0)<450)return
@@ -217,12 +262,13 @@ export class CampusRoom {
    const name=text(m.name,24);if(!name){this.send(ws,{type:'error',message:'اختر اسماً صالحاً'});return}
    const occupied=new Set(this.peers(ws).map(v=>v.slot));p.slot=Array.from({length:MAX_PLAYERS},(_,i)=>i).find(i=>!occupied.has(i))??0
    p.name=name;p.avatar=avatarChoice(m.avatar);p.piano=this.pianoState(now);p.football=this.sportState(now);ws.serializeAttachment(p)
-   this.send(ws,{type:'welcome',id:p.id,slot:p.slot,peers:this.peers(ws).map(publicPeer),piano:p.piano,football:{state:p.football,members:footballMembers(this.peers()),serverNow:now},serverNow:now,seat:(this.seatHolder(ws)?publicPeer(this.seatHolder(ws)):null)})
+   this.send(ws,{type:'welcome',id:p.id,slot:p.slot,peers:this.peers(ws).map(publicPeer),piano:p.piano,football:{state:p.football,members:footballMembers(this.peers()),serverNow:now},serverNow:now,loungeDoor:this.loungeDoorState(),lectureHost:this.lectureHost()?.id||null,seat:(this.seatHolder(ws)?publicPeer(this.seatHolder(ws)):null)})
    this.broadcast({type:'peer',peer:publicPeer(p)},ws);return
   }
   if(now-p.rateAt>=1000){p.rateAt=now;p.rate=0}
   if(m.type==='signal'&&!p.voice)return
   if(m.type!=='signal'&&++p.rate>40){ws.serializeAttachment(p);return}
+  if(['lounge-door','lounge-chair','lecture-stream','lecture-signal'].includes(m.type)){this.loungeMessage(ws,p,m,now);return}
   if(['screen-share','screen-stop','screen-request'].includes(m.type)){this.screenMessage(ws,p,m,now);return}
   if(['football-watch','football-team','football-restart','football-poll'].includes(m.type)){this.sportMessage(ws,p,m,now);return}
   if(m.type==='seat'){
@@ -261,6 +307,7 @@ export class CampusRoom {
   if(m.type==='move'){
    if(p.moveAt&&now-p.moveAt<150){ws.serializeAttachment(p);return}
    const pos=validPosition(m.pos);if(!pos)return
+   if(p.loungeChair){const chair=chairPosition(p.loungeChair);if(!chair||pos.zone!==chair.zone||Math.hypot(pos.x-chair.x,pos.z-chair.z)>.8)this.releaseChair(ws,p)}
    const previous=p.pos,previousAt=p.moveAt||now-200
    const sporting=p.footballWatch&&p.footballTeam&&insideFootball(pos)
    if(sporting){
@@ -304,6 +351,6 @@ export class CampusRoom {
   if(m.type==='ping')this.send(ws,{type:'pong'})
   ws.serializeAttachment(p)
  }
- webSocketClose(ws){const p=ws.deserializeAttachment();if(p?.name){if(p.screen){const key=p.screen.room;delete p.screen;ws.serializeAttachment(p);this.screenBroadcast(key,null)}this.broadcast({type:'leave',id:p.id},ws);if(p.seated)this.broadcast({type:'seat',holder:null},ws);if(p.footballWatch){const now=Date.now();let state=reconcileFootball(this.sportState(now),footballMembers(this.peers(ws)),now);if(!this.peers(ws).some(x=>x.footballWatch))state={...freshFootball(now),rev:state.rev+1};this.sportPublish(state,now,ws)}}try{ws.close()}catch{}}
+ webSocketClose(ws){const p=ws.deserializeAttachment();if(p?.name){this.releaseChair(ws,p);if(p.screen){const key=p.screen.room;delete p.screen;ws.serializeAttachment(p);this.screenBroadcast(key,null)}this.broadcast({type:'leave',id:p.id},ws);if(p.seated)this.broadcast({type:'seat',holder:null},ws);if(p.footballWatch){const now=Date.now();let state=reconcileFootball(this.sportState(now),footballMembers(this.peers(ws)),now);if(!this.peers(ws).some(x=>x.footballWatch))state={...freshFootball(now),rev:state.rev+1};this.sportPublish(state,now,ws)}}try{ws.close()}catch{}}
  webSocketError(ws){this.webSocketClose(ws)}
 }
