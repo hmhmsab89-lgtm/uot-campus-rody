@@ -220,7 +220,7 @@ function interaction(){
     const occupied=new Set(multiplayer?.loungePeers?.map(p=>p.chair).filter(Boolean)||[])
     const chair=nearestLoungeChair(virtualPos,occupied)
     if(chair)return {kind:'lounge-chair',chair:chair.id,label:chair.id===LECTURER?'اجلس بمقعد المحاضر':'اجلس على الكرسي'}
-    return {r,label:'مراجعة الدرس · '+r.id}
+    return
   }
   if(r.office){
     if(Math.abs(player.x-r.x)<1.75&&player.z>r.z-.12&&player.z<r.z+2.4)

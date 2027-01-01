@@ -23,7 +23,7 @@ function releaseAvatar(a){a.root.removeFromParent();a.texture.dispose();a.label.
 export function createMultiplayer({show,close,notice,getState,onJoin,onPiano=()=>{},onSeat=()=>{},onPianoNote=()=>{},onGesture=()=>{},onFootball=()=>{},onScreen=()=>{},onLounge=()=>{}}){
  const peers=new Map(),avatars=new Map(),blocked=new Set()
  let ws=null,id=null,room='',nickname='',joined=false,requested=false,attempt=0,retry=null,watchdog=null,endpoint='',lastPos='',unread=0,roomToken='',roomKind='public',mode='public',busy=false,spawned=false,autoStarted=false,joinEpoch=0,avatarChoice='male'
- let voiceConfirmed=false,voicePending=false,seat=null
+ let voiceConfirmed=false,voicePending=false,seat=null,lectureHost=null,presentationOwner=null
  function applySeat(holder){seat=holder||null;onSeat(seat,!!seat&&seat.id===id)}
  const report=m=>{el('onlineStatus').textContent=m}
  const voice=createVoice({send,peers:()=>new Map([...peers].filter(([i])=>!blocked.has(i))),self:()=>id,report})
@@ -67,7 +67,7 @@ export function createMultiplayer({show,close,notice,getState,onJoin,onPiano=()=
    const chat=el('onlineMessages');chat.append(line);while(chat.children.length>100)chat.firstElementChild.remove();chat.scrollTop=chat.scrollHeight
    if(el('onlinePanel').hidden&&msg.id!==id){unread++;setStatus('connected')}
  }
- function clearPeers(){for(const a of avatars.values())releaseAvatar(a);avatars.clear();peers.clear();blocked.clear();id=null;onScreen({type:'screen-reset'});onLounge({type:'lounge-reset'})}
+ function clearPeers(){for(const a of avatars.values())releaseAvatar(a);avatars.clear();peers.clear();blocked.clear();id=null;lectureHost=null;presentationOwner=null;onScreen({type:'screen-reset'});onLounge({type:'lounge-reset'})}
  function resetVoice(){voice.stop(false);voiceConfirmed=false;voicePending=false;setStatus(joined?'connected':'idle')}
  async function loadEndpoint(){
   if(endpoint)return endpoint
@@ -88,13 +88,13 @@ export function createMultiplayer({show,close,notice,getState,onJoin,onPiano=()=
    if(m.type==='welcome'){
     clearTimeout(watchdog);clearPeers();id=m.id;for(const p of m.peers||[])if(p.id!==id)peers.set(p.id,p)
     joined=true;requested=true;attempt=0;lastPos='';el('onlineRoomCode').textContent=room;el('onlineRoomKind').textContent=roomKind==='public'?'الساحة العامة':'الغرفة الخاصة';el('onlineRoomCode').hidden=roomKind==='public';roster();report('متصل الآن · المايك مكتوم افتراضياً')
-    if(!spawned){spawned=true;onJoin(Number.isInteger(m.slot)?m.slot:0)}onPiano(true,m.piano??null,m.serverNow);applySeat(m.seat);if(m.football)onFootball(m.football);onLounge({type:'lounge-door',open:m.loungeDoor!==false});onLounge({type:'lecture-stream',host:m.lectureHost||null});return
+    if(!spawned){spawned=true;onJoin(Number.isInteger(m.slot)?m.slot:0)}onPiano(true,m.piano??null,m.serverNow);applySeat(m.seat);if(m.football)onFootball(m.football);onLounge({type:'lounge-door',open:m.loungeDoor!==false});lectureHost=m.lectureHost||null;onLounge({type:'lecture-stream',host:lectureHost});return
    }
    if(!joined)return
    if(m.type==='football'){onFootball(m);return}
-   if(['screen','screen-resend','screen-denied'].includes(m.type)){onScreen(m);return}
+   if(['screen','screen-resend','screen-denied'].includes(m.type)){if(m.type==='screen'&&String(m.room)==='G02')presentationOwner=m.state?.owner||null;onScreen(m);return}
    if(m.type==='lounge-chair'){const peer=peers.get(m.id);if(peer)peer.chair=m.chair||null;onLounge(m);return}
-   if(['lounge-door','lounge-denied','lecture-stream','lecture-signal'].includes(m.type)){onLounge(m);return}
+   if(['lounge-door','lounge-denied','lecture-stream','lecture-signal'].includes(m.type)){if(m.type==='lecture-stream')lectureHost=m.host||null;onLounge(m);return}
    if(m.type==='gesture'&&validEmote(m.kind)){
     const p=peers.get(m.id)
     if(p&&!blocked.has(m.id)){p.gesture={kind:m.kind,start:performance.now()};const state=getState()
@@ -236,7 +236,7 @@ export function createMultiplayer({show,close,notice,getState,onJoin,onPiano=()=
    a.root.rotation.y=onlineAvatarYaw(p.pos.yaw)
    const g=p.gesture,progress=g?(performance.now()-g.start)/EMOTE_DURATION:1
    if(progress>=1&&g)delete p.gesture
-   a.student.update(dt,Math.min(3,dist*10),g&&progress<1?{kind:g.kind,progress}:null,p.pos.phone===true&&p.pos.zone!==11,!!p.chair)
+   a.student.update(dt,Math.min(3,dist*10),g&&progress<1?{kind:g.kind,progress}:null,p.pos.phone===true&&p.pos.zone!==11,!!p.chair,p.chair==='lecturer'&&(peerId===lectureHost||peerId===presentationOwner))
   }
  }
  setStatus('idle')

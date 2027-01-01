@@ -61,3 +61,18 @@ for(let i=0;i<35;i++)seatedActor.update(.016,0,null,false,false)
 assert(seatedActor.mesh.skeleton.bones[0].position.y>.85)
 seatedActor.dispose()
 console.log('PASS: students sit on virtual chairs and stand again')
+
+const lecturer=createOnlineStudent(2,'male')
+for(let i=0;i<40;i++)lecturer.update(.016,0,null,false,true,true)
+const mouse=lecturer.mesh.getObjectByName('LecturerMouse');assert(mouse?.visible)
+const start=mouse.position.clone();for(let i=0;i<30;i++)lecturer.update(.016,0,null,false,true,true)
+assert(start.distanceTo(mouse.position)>.002);assert(lecturer.mesh.skeleton.bones.every(b=>b.quaternion.toArray().every(Number.isFinite)))
+for(let i=0;i<40;i++)lecturer.update(.016,0,null,false,true,false)
+assert.equal(mouse.visible,false);lecturer.dispose();assert.equal(mouse.parent,null)
+console.log('PASS: seated lecturer mouse animation, movement, stop and disposal')
+
+const main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8')
+const loungeBlock=main.split('if(r.id===LOUNGE_ID){')[1].split('if(r.office)')[0]
+assert(loungeBlock.includes('lounge-chair'));assert(!loungeBlock.includes('مراجعة الدرس'))
+assert(main.includes("visited.has(r.id)?'مراجعة الدرس'"))
+console.log('PASS: classroom G02 removes old review prompt, other lessons retained')

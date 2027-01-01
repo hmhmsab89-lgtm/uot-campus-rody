@@ -681,7 +681,7 @@ export function createOnlineStudent(styleIndex,avatar='auto'){
  const style=onlineStyle(styleIndex,avatar),person=buildStudent(style,characterMaterial())
  const {mesh,hip,chest,head,limbs}=person
  mesh.castShadow=false
- let phase=0,phoneAmount=0,phoneProp=null,sitAmount=0
+ let phase=0,phoneAmount=0,phoneProp=null,sitAmount=0,mouseAmount=0,mouseProp=null
  // Only a generic handset is shown: no personal screen pixels or content.
  function makePhone(){
   const prop=new THREE.Group();prop.name='OnlinePhone';prop.visible=false
@@ -694,7 +694,14 @@ export function createOnlineStudent(styleIndex,avatar='auto'){
   return prop
  }
  const target=new THREE.Vector3(),dir=new THREE.Vector3(),bend=new THREE.Vector3(),elbow=new THREE.Vector3(),armDir=new THREE.Vector3(),qUpper=new THREE.Quaternion(),qArm=new THREE.Quaternion(),baseArm=new THREE.Vector3(),baseForearm=new THREE.Vector3()
- function update(dt,speed,gesture=null,usingPhone=false,sitting=false){
+ function update(dt,speed,gesture=null,usingPhone=false,sitting=false,usingMouse=false){
+  const working=usingMouse&&sitting&&!gesture&&!usingPhone
+  mouseAmount+=(Number(working)-mouseAmount)*(1-Math.exp(-10*dt))
+  if(working&&!mouseProp){
+   mouseProp=new THREE.Mesh(new THREE.SphereGeometry(1,12,8),new THREE.MeshStandardMaterial({color:0x252a2d,roughness:.72}))
+   mouseProp.name='LecturerMouse';mouseProp.scale.set(.036,.016,.057);chest.add(mouseProp)
+  }
+  if(mouseProp)mouseProp.visible=mouseAmount>.12
   sitAmount+=(Number(sitting===true)-sitAmount)*(1-Math.exp(-12*dt));if(sitting)speed=0
   const moving=clamp(speed/1.5,0,1), pace=Math.min(2.3,Math.max(.8,speed))*3.1
   phase+=dt*pace
@@ -729,6 +736,20 @@ export function createOnlineStudent(styleIndex,avatar='auto'){
      upper.quaternion.slerp(qUpper,b);arm.quaternion.slerp(qArm,b)
     }
    }
+   if(mouseAmount>.002&&s===1){
+    // Procedural mouse motions, not actual cursor coordinates or input telemetry.
+    target.set(.26+.025*sin(phase*1.35),-.10+.005*sin(phase*7),.40+.016*cos(phase*1.8))
+    dir.copy(target).sub(upper.position)
+    const l1=arm.position.length(),l2=.286,d=clamp(dir.length(),.11,l1+l2-.003)
+    dir.normalize();const along=(l1*l1+d*d-l2*l2)/(2*d)
+    bend.set(.82,-.55,-.18).addScaledVector(dir,-bend.dot(dir)).normalize()
+    elbow.copy(upper.position).addScaledVector(dir,along).addScaledVector(bend,Math.sqrt(Math.max(0,l1*l1-along*along)))
+    qUpper.setFromUnitVectors(baseArm.copy(arm.position).normalize(),armDir.copy(elbow).sub(upper.position).normalize())
+    armDir.copy(target).sub(elbow).normalize().applyQuaternion(qArm.copy(qUpper).invert())
+    qArm.setFromUnitVectors(baseForearm.set(.004,-.286,.008).normalize(),armDir)
+    upper.quaternion.slerp(qUpper,mouseAmount);arm.quaternion.slerp(qArm,mouseAmount)
+    if(mouseProp)mouseProp.position.copy(target).add(new THREE.Vector3(0,-.034,.018))
+   }
    if(phoneAmount>.002){
     // Hold the handset near chest height, with a small second-hand tapping motion.
     // Both hand targets are solved in chest space using the same two-bone IK as clapping.
@@ -745,7 +766,7 @@ export function createOnlineStudent(styleIndex,avatar='auto'){
    }
   }
  }
- return {mesh,style,update,dispose(){if(phoneProp){phoneProp.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose()}});phoneProp.removeFromParent()}mesh.skeleton.dispose();mesh.removeFromParent()}}
+ return {mesh,style,update,dispose(){if(mouseProp){mouseProp.geometry.dispose();mouseProp.material.dispose();mouseProp.removeFromParent()}if(phoneProp){phoneProp.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose()}});phoneProp.removeFromParent()}mesh.skeleton.dispose();mesh.removeFromParent()}}
 }
 
 // Original Rody likeness uses the game's own procedural rig and atlas; no portrait is stored.
