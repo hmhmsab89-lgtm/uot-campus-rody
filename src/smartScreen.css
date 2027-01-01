@@ -1,0 +1,22 @@
+#smartOpen{max-width:100%;pointer-events:auto;min-height:42px;display:flex;align-items:center;gap:9px;padding:8px 14px;background:#15343fef;border:1px solid #82d9d0;border-radius:10px;color:#d8fffb;font-weight:700;box-shadow:0 4px 18px #061b24a0;touch-action:manipulation}
+#smartOpen[hidden],#smartScreen [hidden]{display:none!important}
+#smartOpen kbd{font:700 12px/1 system-ui;background:#0b212c;color:#cafff6;border:1px solid #8fd4cc;border-radius:5px;padding:5px}
+body.football #smartOpen{display:none!important}
+#smartScreen{place-items:center;padding:12px;backdrop-filter:blur(6px)}
+#smartScreen section{box-sizing:border-box;width:min(950px,96vw);max-width:none;max-height:94dvh;overflow:auto;padding:16px;border:1px solid #82b7b5;background:#11242e}
+#smartScreen header{display:flex;justify-content:space-between;align-items:center;margin-bottom:9px;gap:12px}
+#smartScreen h1{font-size:clamp(17px,3vw,24px);margin:0}
+#smartScreen .smart-tabs,#smartScreen .smart-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0}
+#smartScreen button,#smartScreen .smart-file,#smartScreen a.smart-link{min-height:38px;border:1px solid #82b7b588;border-radius:8px;background:#234550;color:#e8fffd;padding:7px 12px;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;text-decoration:none;cursor:pointer;font-size:13px}
+#smartScreen button[aria-pressed=true]{background:#61d6c6;color:#09292b;border-color:#b6fff2;font-weight:800}
+#smartScreen button:disabled{opacity:.41;cursor:default}
+#smartScreen input:not([type=file]){flex:1 1 200px;min-width:0;min-height:41px;background:#0c1b22;color:white;border:1px solid #86a9ad;border-radius:8px;padding:7px 10px;font-size:14px}
+#smartScreen .smart-file input{max-width:190px;min-width:0;direction:ltr;font-size:12px}
+#smartPdfStage{overflow:auto;text-align:center;background:#081720;border:1px solid #739eaa66;border-radius:9px;max-height:53dvh;min-height:90px;padding:10px}
+#smartPdfCanvas{width:auto;max-width:100%;height:auto;display:block;margin:auto;background:white}
+#smartVideo iframe{display:block;width:100%;aspect-ratio:16/9;border:0;border-radius:9px;background:#061119;max-height:54dvh}
+#smartStatus{font-size:13px;color:#e9dfac;min-height:1.4em;margin:7px 0 2px}
+#smartPage{min-width:66px;text-align:center;color:#d5fffa;font-weight:700}
+#smartScreen .smart-help{font-size:12px;color:#b9d7d9;margin:4px 0}
+@media(max-width:520px){#smartScreen section{padding:12px}#smartScreen .smart-row{gap:5px}#smartScreen button,#smartScreen .smart-file,#smartScreen a.smart-link{font-size:12px;padding:6px 9px}#smartOpen{font-size:12px;padding:6px 10px;min-height:36px}}
+@media(max-height:500px) and (orientation:landscape){#smartScreen section{padding:9px}#smartPdfStage{max-height:48dvh}#smartScreen .smart-row{margin:4px 0}#smartOpen{min-height:32px;padding:5px 9px}}

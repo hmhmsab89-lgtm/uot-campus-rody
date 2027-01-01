@@ -75,6 +75,20 @@ export function lessonBoard(unit,materials,room){
   const k=kit(unit,materials)
   k.face(0,2.085,-4.76,4.707,1.652,panel)
   k.done()
+  let display=null,texture=null,boardCanvas=null
+  function show(source){
+    if(!display){
+      boardCanvas=document.createElement('canvas');boardCanvas.width=1280;boardCanvas.height=450
+      texture=new T.CanvasTexture(boardCanvas);texture.colorSpace=T.SRGBColorSpace
+      display=new T.Mesh(new T.PlaneGeometry(4.707,1.652),new T.MeshBasicMaterial({map:texture,toneMapped:false}))
+      display.position.set(0,2.085,-4.747);unit.add(display)
+    }
+    const g=boardCanvas.getContext('2d'),w=boardCanvas.width,h=boardCanvas.height
+    g.fillStyle='#0d202b';g.fillRect(0,0,w,h)
+    const scale=Math.min(w/source.width,h/source.height),sw=source.width*scale,sh=source.height*scale
+    g.drawImage(source,(w-sw)/2,(h-sh)/2,sw,sh);texture.needsUpdate=true;display.visible=true
+  }
+  return {show,reset(){if(display)display.visible=false}}
 }
 function screen(type){
   return print('monitor'+type,512,288,(g,w,h)=>{

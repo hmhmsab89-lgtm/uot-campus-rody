@@ -23,6 +23,7 @@ export default defineConfig({
       writeFileSync('docs/index.html',offline)
       writeFileSync('docs/.nojekyll','')
       if(existsSync('public/multiplayer-config.json'))cpSync('public/multiplayer-config.json','docs/multiplayer-config.json')
+      if(existsSync('public/smart-screen'))cpSync('public/smart-screen','docs/smart-screen',{recursive:true})
       if(existsSync('public/phone-handouts'))cpSync('public/phone-handouts','docs/phone-handouts',{recursive:true})
       if(existsSync('public/rody-tracks/manifest.json'))cpSync('public/rody-tracks','docs/rody-tracks',{recursive:true})
     }

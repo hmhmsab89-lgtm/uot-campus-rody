@@ -27,6 +27,7 @@ import {campusPrompt,teaObjective,talk} from './campusLife.js'
 import {bakeCourtyard,skyDome} from './daylight.js'
 import {campusTime,createCampusLighting} from './dayNight.js'
 import {createPhone} from './phone.js'
+import {createSmartScreen} from './smartScreen.js'
 import {createLocationMarker,markerData,pickLocation} from './locationMarker.js'
 import './locationMarker.css'
 import {markerOrbitCamera} from './markerDrone.js'
@@ -67,7 +68,7 @@ const tasks=[
 let task=0,active=false,dialog=null,ready=false,elapsed=0,noticeTimer
 let seatedReturn=null,pianoSeated=false,liveInstrument,firstPersonGestures,lastEmote=-10000
 let renderer,scene,camera,building,traffic,animateSite,sun,guide,arcade,phone,locationMarker,markerFlight,multiplayer
-let campusLighting,lastLightAt=-1000
+let campusLighting,lastLightAt=-1000,smartScreen
 let doorOpen=0,doorWasOpen=false,muted=false,quality='auto'
 let pixelScale=1,verticalFov=65,horizontalGain=1.25,verticalGain=.95,headBob=true
 let frames=0,sampleStart=0,slow=0,fast=0,lockPending=false,edgeTurn=0
@@ -168,6 +169,15 @@ function interaction(){
     if(Math.abs(player.x-r.x)<1.75&&player.z>r.z-.12&&player.z<r.z+2.4)
       return {r,label:r.type==='registration'?'تحدّث مع موظفة التسجيل':'تحدّث مع موظف المالية'}
   }else if(player.z<r.z+4.22)return {r,label:(visited.has(r.id)?'مراجعة الدرس':'اجلس للمحاضرة')+' · '+r.id}
+}
+function smartClass(){
+  if(!active||dialog||!indoor()||football?.active)return null
+  const r=roomAt(player,floor);if(!r||r.office)return null
+  return inside.floor(floor).units.find(u=>u.r===r&&u.board)||null
+}
+function openSmartScreen(){
+ const u=smartClass();if(!u||!smartScreen)return
+ showPanel('smartScreen');smartScreen.open(u.board,u.r.name,u.r.id);renderOnce=true
 }
 function use(){
   if(dialog||pranks.game.ending)return
@@ -407,6 +417,7 @@ function hud(){
     updateSocialActions();updateOnlineDuckActions()
     const action=interaction()
     const button=$('use')
+    $('smartOpen').hidden=!smartClass()
     if(button.hidden===!!action)button.hidden=!action
     if(action&&button.lastElementChild.textContent!==action.label)button.lastElementChild.textContent=action.label
     if(active&&!touchMode){
@@ -472,7 +483,7 @@ function enterFootball(){
     footballEntering=false;footballDoor.close()
     if(!active||dialog||!multiplayer?.connected||!footballDoor.near(player))return
     releasePianoSeat();club.stop();pranks.game.clear();pranks.game.equip(null);onlineDuckMode=false
-    footballReturn=save;clearKeys();football.enter();$('use').hidden=true;$('socialActions').hidden=true;$('onlineDuckPaint').hidden=true
+    footballReturn=save;clearKeys();football.enter();$('use').hidden=true;$('smartOpen').hidden=true;$('socialActions').hidden=true;$('onlineDuckPaint').hidden=true
     football.walk(0,key,0,0,0,horizontalGain);renderOnce=true
   },390)
 }
@@ -505,6 +516,8 @@ function clearKeys(){
   safeRelease(game,aim);safeRelease($('stick'),stick);$('stick').firstElementChild.style.transform=''
 }
 function showPanel(id){
+  if(dialog==='smartScreen'&&id!=='smartScreen')smartScreen?.close()
+  $('smartOpen').hidden=true
   if(football?.active&&!['menu','onlinePanel'].includes(id)){exitFootball(false)}
   clearKeys();firstPersonGestures?.clear();$('socialActions').hidden=true;$('onlineDuckPaint').hidden=true;if(dialog)$(dialog).hidden=true
   dialog=id;$(id).hidden=false;sound.mute(true);sampleStart=frames=0
@@ -517,6 +530,7 @@ function showPanel(id){
 }
 function closePanel(relock=true){
   if(!dialog)return
+  if(dialog==='smartScreen')smartScreen?.close()
   if(dialog==='desk')return registration.close()
   if(dialog==='locationMarker')locationMarker?.cancel()
   if(dialog==='livePianoPanel')liveInstrument?.releaseAll()
@@ -586,6 +600,7 @@ function inputs(){
   $('play').onclick=e=>{notePointer(e);play(!touchMode)}
   $('offlineLaunch').onclick=e=>{notePointer(e);multiplayer?.leave();play(!touchMode,false)}
   $('use').onclick=use
+  $('smartOpen').onclick=openSmartScreen
   $('respawn').onclick=respawn
   $('showWallet').onclick=$('wallet').onclick=()=>openDesk('wallet')
   $('switchStory').onclick=()=>{
@@ -693,6 +708,8 @@ function inputs(){
       else if(!e.repeat&&/^Digit[1-3]$/.test(c)){e.preventDefault();document.querySelectorAll('#pianoTracks .piano-track')[Number(c.slice(-1))-1]?.click()}
       return
     }
+    if(dialog==='smartScreen'){if(c==='Escape'){e.preventDefault();closePanel(false)}return}
+    if(!dialog&&active&&!e.repeat&&(c==='Digit6'||c==='Numpad6')&&smartClass()){e.preventDefault();openSmartScreen();return}
     if(dialog==='locationMarker'){if(c==='Escape'){e.preventDefault();closePanel()}return}
     if(e.repeat)return
     if(dialog==='roadDeath'){
@@ -876,6 +893,7 @@ async function init(){
     return {data,image}
    }});
   $('locationMarkerOpen').onclick=openLocationMarker;
+  smartScreen=createSmartScreen()
   phone=createPhone({
    clock:()=>campusTime().label,
    onOpen(){showPanel('phone');renderOnce=true},

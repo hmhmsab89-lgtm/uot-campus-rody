@@ -279,9 +279,9 @@ export function createInterior(materials,view){
       }
       const {model,boxes,seat}=furniture.get(r.type)
       unit.add(model.clone())
-      lessonBoard(unit,m,r)
+      const board=lessonBoard(unit,m,r)
       for(const args of boxes)place(...args)
-      return {unit,r,seat,animate:populateClass(unit,r)}
+      return {unit,r,seat,board,animate:populateClass(unit,r)}
     })
     // A landing crossover changes floors. Never route through that seam
     // when computing a path on one storey.
