@@ -33,3 +33,14 @@ body.football #smartWorldSound{display:none!important}
 #worldVideoLayer.mini #worldVideoSurface{left:auto;right:var(--pad);top:calc(var(--pad) + 108px);width:clamp(200px,32vw,320px);height:200px;border:1px solid #8bb4b59e;border-radius:10px;box-shadow:0 4px 18px #051521a6}
 @media(max-width:660px) and (orientation:portrait){#worldVideoLayer.mini #worldVideoSurface{top:max(184px,25dvh);right:10px;width:200px;height:200px}}
 @media(max-height:500px) and (orientation:landscape){#worldVideoLayer.mini #worldVideoSurface{top:68px;right:12px;width:220px;height:200px}}
+
+#smartPdfZoom{gap:6px}
+#smartPdfZoom input[type=range]{min-width:86px;max-width:170px;flex:1 1 100px;min-height:28px;accent-color:#70e0d1;padding:0;background:transparent;border:0;touch-action:pan-x}
+#smartZoomValue{font:700 13px system-ui;min-width:43px;color:#c9f5f0}
+#smartPdfZoom button{min-height:34px;padding:5px 10px}
+#smartPdfStage{touch-action:none;overscroll-behavior:contain}
+#smartPdfCanvas{width:100%;height:auto;max-width:100%;cursor:grab;touch-action:none;user-select:none}
+#smartPdfCanvas:active{cursor:grabbing}
+@media(max-width:520px){#smartPdfZoom input[type=range]{flex:1 1 82px;max-width:125px}#smartPdfZoom button{font-size:11px;padding:5px 7px}}
+
+#worldVideoSurface .world-pdf{display:block;width:100%;height:100%;pointer-events:none;image-rendering:auto}

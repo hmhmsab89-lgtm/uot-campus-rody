@@ -8,13 +8,18 @@ class MockImage {constructor(){this.width=200;this.height=100}set src(v){this.va
 globalThis.Image=MockImage
 class MockYT{constructor(frame,o){this.frame=frame;this.events=o.events;this.t=15;this.state=1}destroy(){this.dead=true}getCurrentTime(){return this.t}getPlayerState(){return this.state}seekTo(t){this.t=t}playVideo(){this.state=1}pauseVideo(){this.state=2}mute(){this.muted=true}unMute(){this.muted=false}}
 globalThis.window={YT:{Player:MockYT}}
-const src=readFileSync(new URL('../src/smartScreen.js',import.meta.url),'utf8').replace("import './smartScreen.css'","").replace("from './screenProjection.js'","from '"+new URL('../src/screenProjection.js',import.meta.url).href+"'")
+const src=readFileSync(new URL('../src/smartScreen.js',import.meta.url),'utf8').replace("import './smartScreen.css'","").replace("from './screenProjection.js'","from '"+new URL('../src/screenProjection.js',import.meta.url).href+"'").replace("from './pdfView.js'","from '"+new URL('../src/pdfView.js',import.meta.url).href+"'")
 const {createSmartScreen}=await import('data:text/javascript;base64,'+Buffer.from(src).toString('base64'))
 const root=document.getElementById('smartScreen'),board={shown:0,show(){this.shown++},reset(){this.shown=0},project(){return [{x:100,y:100},{x:500,y:100},{x:500,y:240},{x:100,y:240}]}},unit={r:{id:'test',name:'Test'},board}
 const s=createSmartScreen({send:m=>(calls.push(m),true),self:()=> 'me',connected:()=>true,current:()=>unit})
 root.hidden=true;s.updateClass(unit)
 s.receive({type:'screen',room:'test',state:{kind:'pdf',owner:'other',room:'test',page:2,total:5,image:'data:image/jpeg;base64,/9j/AAAA'}})
 assert(s.hasShared);assert.equal(board.shown,1)
+s.frame({},800,500,true)
+assert.equal(document.getElementById('worldVideoLayer').hidden,false)
+assert.equal(document.getElementById('worldVideoSurface').children[0].className,'world-pdf')
+assert.equal(document.getElementById('smartWorldSound').hidden,true)
+s.hideWorld()
 root.hidden=false;s.open(board,'Test','test')
 assert.equal(document.getElementById('smartPage').textContent,'2 / 5');assert.equal(document.getElementById('smartNext').disabled,true)
 s.receive({type:'screen',room:'wrong',state:null});assert(s.hasShared)

@@ -79,13 +79,13 @@ export function lessonBoard(unit,materials,room){
   let display=null,texture=null,boardCanvas=null
   function show(source){
     if(!display){
-      boardCanvas=document.createElement('canvas');boardCanvas.width=1280;boardCanvas.height=450
-      texture=new T.CanvasTexture(boardCanvas);texture.colorSpace=T.SRGBColorSpace
+      boardCanvas=document.createElement('canvas');boardCanvas.width=2560;boardCanvas.height=900
+      texture=new T.CanvasTexture(boardCanvas);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=8;texture.minFilter=T.LinearMipmapLinearFilter;texture.magFilter=T.LinearFilter
       display=new T.Mesh(new T.PlaneGeometry(5.30,1.87),new T.MeshBasicMaterial({map:texture,toneMapped:false}))
       display.position.set(0,2.085,-4.747);unit.add(display)
     }
     const g=boardCanvas.getContext('2d'),w=boardCanvas.width,h=boardCanvas.height
-    g.fillStyle='#0d202b';g.fillRect(0,0,w,h)
+    g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';g.fillStyle='#0d202b';g.fillRect(0,0,w,h)
     const scale=Math.min(w/source.width,h/source.height),sw=source.width*scale,sh=source.height*scale
     g.drawImage(source,(w-sw)/2,(h-sh)/2,sw,sh);texture.needsUpdate=true;display.visible=true
   }

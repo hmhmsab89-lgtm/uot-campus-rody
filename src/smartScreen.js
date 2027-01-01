@@ -1,5 +1,6 @@
 import './smartScreen.css'
 import {screenMatrix} from './screenProjection.js'
+import {defaultPdfView,pdfRect,panPdfView,zoomPdfView,drawPdfViewport,renderSharpPdf,encodePdfViewport,PDF_STAGE} from './pdfView.js'
 const $=id=>document.getElementById(id)
 const ID=/^[A-Za-z0-9_-]{11}$/
 export function youtubeId(value){
@@ -46,8 +47,9 @@ export function createSmartScreen({send=()=>false,self=()=>null,connected=()=>fa
  let board=null,room=null,doc=null,task=null,render=null,page=1,token=0,mode='pdf',objectURL=''
  let activeClass=null,shared=null,sharedBoard=null,sharedImage=null,sharing=false,lastPage=null,queued=null,sendTimer=null,lastSend=0
  let player=null,videoId=null,videoGen=0,serverDelta=0,videoTimer=null
+ let pdfView=defaultPdfView(),viewRect=null,viewTimer=null,sharpTimer=null,sharpTask=null,sharpRev=0;const pdfFingers=new Map()
  const worldLayer=$('worldVideoLayer'),worldSurface=$('worldVideoSurface'),soundButton=$('smartWorldSound')
- let worldPlayer=null,worldId=null,worldGen=0,worldVisible=false,worldMuted=true,worldSyncAt=0,worldFailedId=null
+ let worldPlayer=null,worldId=null,worldGen=0,worldVisible=false,worldMuted=true,worldSyncAt=0,worldFailedId=null,worldPdf=null,worldPdfSource=null,worldPdfVersion=-1
  const info=text=>status.textContent=text
  const isRemote=()=>!!shared&&shared.owner!==self()
  const sharedTime=s=>Math.max(0,(s.seconds||0)+(s.playing?Math.max(0,Date.now()+serverDelta-s.at)/1000:0))
@@ -58,6 +60,10 @@ export function createSmartScreen({send=()=>false,self=()=>null,connected=()=>fa
  function buttons(){
   const remote=isRemote(),hasMedia=mode==='pdf'?!!lastPage:!!videoId
   $('smartPrev').disabled=remote||!doc||page<=1;$('smartNext').disabled=remote||!doc||page>=doc.numPages
+  const zoomDisabled=remote||!lastPage
+  for(const id of ['smartFitPage','smartFitWidth','smartZoomOut','smartZoomIn','smartZoomRange'])$(id).disabled=zoomDisabled
+  $('smartFitPage').setAttribute('aria-pressed',String(pdfView.mode==='contain'));$('smartFitWidth').setAttribute('aria-pressed',String(pdfView.mode==='width'))
+  $('smartZoomRange').value=String(Math.round(pdfView.zoom*100));$('smartZoomValue').textContent=Math.round(pdfView.zoom*100)+'%'
   $('smartPage').textContent=remote&&shared.kind==='pdf'?shared.page+' / '+shared.total:doc?page+' / '+doc.numPages:'—'
   $('smartPdfTab').disabled=$('smartRestore').disabled=remote;$('smartYoutubeTab').disabled=false
   $('smartChoose').disabled=$('smartHandout').disabled=remote
@@ -76,28 +82,65 @@ export function createSmartScreen({send=()=>false,self=()=>null,connected=()=>fa
   const flush=()=>{if(!sharing||!queued)return;const value=queued;queued=null;lastSend=Date.now();if(!send({type:'screen-share',...value})){sharing=false;buttons();info('تعذّرت مشاركة الشاشة. تأكد من الأونلاين.')}}
   const delay=Math.max(0,520-(Date.now()-lastSend));if(delay)sendTimer=setTimeout(flush,delay);else flush()
  }
- function stopShare(){clearTimeout(sendTimer);queued=null;if(sharing)send({type:'screen-stop'});sharing=false;buttons()}
+ function stopShare(){clearTimeout(sendTimer);clearTimeout(viewTimer);queued=null;if(sharing)send({type:'screen-stop'});sharing=false;buttons()}
  function cleanup(){
+  clearTimeout(viewTimer);clearTimeout(sharpTimer);sharpRev++;sharpTask?.cancel?.();sharpTask=null;pdfView=defaultPdfView();viewRect=null;pdfFingers.clear();
   ++token;render?.cancel?.();render=null;task?.destroy?.().catch(()=>{});task=null;doc=null;page=1;lastPage=null;canvas.hidden=true
   if(objectURL)URL.revokeObjectURL(objectURL);objectURL='';$('smartNative').hidden=true;buttons()
  }
  function showNative(url){const a=$('smartNative');a.href=url;a.hidden=false}
  function publishPDF(takeover=false){
   if(!lastPage||!sharing)return
-  const c=document.createElement('canvas')
-  let scale=Math.min(1,1250/Math.max(lastPage.canvas.width,lastPage.canvas.height)),image=''
-  for(let i=0;i<8;i++){
-   c.width=Math.max(1,Math.round(lastPage.canvas.width*scale));c.height=Math.max(1,Math.round(lastPage.canvas.height*scale))
-   const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(lastPage.canvas,0,0,c.width,c.height)
-   image=c.toDataURL('image/jpeg',Math.max(.46,.85-i*.045));if(image.length<=180000)break;scale*=.84
-  }
-  if(image.length<=180000)sendMedia({kind:'pdf',page:lastPage.page,total:lastPage.total,image,...(takeover?{takeover:true}:{})})
+  const image=encodePdfViewport(lastPage.canvas)
+  if(image)sendMedia({kind:'pdf',page:lastPage.page,total:lastPage.total,image,...(takeover?{takeover:true}:{})})
   else info('الصفحة كبيرة جداً للمشاركة. جرّب صفحة أبسط.')
  }
+ function presentPdf(target=board){
+  canvas.width=lastPage.canvas.width;canvas.height=lastPage.canvas.height;canvas.getContext('2d').drawImage(lastPage.canvas,0,0);canvas.hidden=false
+  lastPage.version=(lastPage.version||0)+1;target?.show(lastPage.canvas);buttons()
+ }
+ async function sharpenPage(target,revision){
+  const active=lastPage
+  if(!active||isRemote()||sharpRev!==revision)return
+  const sharp=document.createElement('canvas')
+  try{
+   const r=renderSharpPdf(active.pdfPage,sharp,pdfView);sharpTask=r.task
+   await r.promise
+   if(lastPage!==active||sharpRev!==revision||isRemote())return
+   active.canvas=sharp;presentPdf(target);if(sharing)publishPDF()
+  }catch(e){if(lastPage===active&&sharpRev===revision&&e?.name!=='RenderingCancelledException'&&sharing)publishPDF()}
+ }
+ function renderPdfView(target=board,immediate=false){
+  if(!lastPage||isRemote())return
+  clearTimeout(sharpTimer);sharpTask?.cancel?.();const rev=++sharpRev
+  // Immediate raster preview while dragging; re-render vector text crisply
+  // at the chosen zoom when the adjustment settles.
+  const preview=document.createElement('canvas')
+  viewRect=drawPdfViewport(lastPage.source,preview,pdfView);lastPage.canvas=preview;presentPdf(target)
+  if(immediate)sharpenPage(target,rev)
+  else sharpTimer=setTimeout(()=>sharpenPage(target,rev),160)
+ }
+ function setPdfZoom(z){if(!lastPage||isRemote())return;pdfView=zoomPdfView(pdfView,z);renderPdfView()}
+ function fitPdf(mode){if(!lastPage||isRemote())return;pdfView={...defaultPdfView(),mode};renderPdfView()}
+ $('smartZoomRange').oninput=e=>setPdfZoom(Number(e.target.value)/100)
+ $('smartZoomOut').onclick=()=>setPdfZoom(pdfView.zoom-.15)
+ $('smartZoomIn').onclick=()=>setPdfZoom(pdfView.zoom+.15)
+ $('smartFitPage').onclick=()=>fitPdf('contain')
+ $('smartFitWidth').onclick=()=>fitPdf('width')
+ canvas.addEventListener?.('wheel',e=>{if(!lastPage||isRemote())return;e.preventDefault();setPdfZoom(pdfView.zoom*(e.deltaY<0?1.12:.89))},{passive:false})
+ canvas.addEventListener?.('pointerdown',e=>{if(!lastPage||isRemote())return;pdfFingers.set(e.pointerId,{x:e.clientX,y:e.clientY});canvas.setPointerCapture?.(e.pointerId);e.preventDefault()})
+ canvas.addEventListener?.('pointermove',e=>{
+  const old=pdfFingers.get(e.pointerId);if(!old||!lastPage||isRemote())return
+  const before=[...pdfFingers.values()];pdfFingers.set(e.pointerId,{x:e.clientX,y:e.clientY})
+  if(pdfFingers.size===2){const after=[...pdfFingers.values()],dist=arr=>Math.hypot(arr[0].x-arr[1].x,arr[0].y-arr[1].y),d=dist(before);if(d>4)setPdfZoom(pdfView.zoom*dist(after)/d)}
+  else if(pdfFingers.size===1){const r=canvas.getBoundingClientRect();pdfView=panPdfView(pdfView,viewRect,(e.clientX-old.x)*PDF_STAGE.width/Math.max(1,r.width),(e.clientY-old.y)*PDF_STAGE.height/Math.max(1,r.height));renderPdfView()}
+  e.preventDefault()
+ })
+ for(const event of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener?.(event,e=>pdfFingers.delete(e.pointerId))
  async function drawPage(){
   if(!doc||isRemote())return
   const seq=++token,selected=page,activeDoc=doc,activeBoard=board
-  render?.cancel?.();info('جاري عرض الصفحة…')
+  render?.cancel?.();clearTimeout(sharpTimer);sharpRev++;sharpTask?.cancel?.();info('جاري عرض الصفحة…')
   try{
    const p=await activeDoc.getPage(selected)
    if(seq!==token||doc!==activeDoc)return
@@ -105,9 +148,8 @@ export function createSmartScreen({send=()=>false,self=()=>null,connected=()=>fa
    const temp=document.createElement('canvas');temp.width=Math.ceil(vp.width);temp.height=Math.ceil(vp.height)
    const r=p.render({canvasContext:temp.getContext('2d'),viewport:vp,background:'#fff'});render=r;await r.promise
    if(seq!==token||activeDoc!==doc||isRemote())return
-   canvas.width=temp.width;canvas.height=temp.height;canvas.getContext('2d').drawImage(temp,0,0);canvas.hidden=false
-   activeBoard?.show(temp);lastPage={canvas:temp,page:selected,total:activeDoc.numPages};buttons()
-   if(sharing)publishPDF()
+   lastPage={pdfPage:p,source:temp,canvas:document.createElement('canvas'),version:0,page:selected,total:activeDoc.numPages}
+   pdfView={...pdfView,panX:0,panY:0};renderPdfView(activeBoard,true)
    info('الصفحة '+selected+' من '+activeDoc.numPages+(sharing?' · عرض مشترك':' · معروضة على الشاشة'))
   }catch(e){if(seq===token&&e?.name!=='RenderingCancelledException')info('تعذّر عرض الصفحة. افتح الملف بالعارض الخارجي.')}
  }
@@ -160,7 +202,7 @@ export function createSmartScreen({send=()=>false,self=()=>null,connected=()=>fa
  function worldStop(resetAudio=false){
   ++worldGen
   try{worldPlayer?.destroy()}catch{}
-  worldPlayer=null;worldId=null;worldVisible=false;worldLayer.hidden=true;worldLayer.classList.remove('mini');worldLayer.style.clipPath='none';worldSurface.style.clipPath='none';worldSurface.style.transformOrigin='0 0';soundButton.hidden=true;worldSurface.replaceChildren()
+  worldPlayer=null;worldId=null;worldPdf=null;worldPdfSource=null;worldPdfVersion=-1;worldVisible=false;worldLayer.hidden=true;worldLayer.classList.remove('mini');worldLayer.style.clipPath='none';worldSurface.style.clipPath='none';worldSurface.style.transformOrigin='0 0';soundButton.hidden=true;worldSurface.replaceChildren()
   if(resetAudio){worldMuted=true;worldFailedId=null}
  }
  function worldSync(force=false){
@@ -189,23 +231,40 @@ export function createSmartScreen({send=()=>false,self=()=>null,connected=()=>fa
     },onError(){if(gen===worldGen){worldFailedId=worldId;worldStop()}}}})
   }).catch(()=>{})
  }
- function frame(camera,w,h,visible){
-  const u=current(),inRoom=visible&&root.hidden&&!document.hidden&&u&&shared?.kind==='youtube'&&String(u.r.id)===String(shared.room??u.r.id)&&shared.videoId!==worldFailedId
-  if(!inRoom){if(worldId)worldStop();return}
-  const projection=u.board?.project?.(camera,w,h),matrix=Array.isArray(projection)?screenMatrix(projection):projection?.matrix
-  if(worldId!==shared.videoId)startWorldVideo(shared)
-  const returning=!worldVisible
-  // Reposition the SAME live player, rather than pausing/reloading when the
-  // camera turns away. Its small visible preview keeps audio attached to video.
-  worldVisible=true;worldLayer.hidden=false;worldLayer.classList.toggle('mini',!matrix)
+ function applyProjection(projection,matrix){
+  worldLayer.hidden=false;worldLayer.classList.toggle('mini',!matrix)
   worldLayer.style.clipPath=matrix&&projection.clip?projection.clip:'none'
   worldSurface.style.clipPath=matrix&&projection.surfaceClip?projection.surfaceClip:'none'
   worldSurface.style.transformOrigin=matrix&&projection.origin?projection.origin.map(n=>n+'px').join(' '):'0 0'
   worldSurface.style.transform=matrix?'matrix3d('+matrix.join(',')+')':'none'
+ }
+ function frame(camera,w,h,visible){
+  const u=current(),id=u?String(u.r.id):null,inRoom=visible&&root.hidden&&!document.hidden&&u
+  if(!inRoom){if(worldId||worldPdf)worldStop();return}
+  const hereShared=shared&&id===String(shared.room??id)?shared:null
+  const localPDF=room===id&&!hereShared?lastPage:null
+  const pdfSource=hereShared?.kind==='pdf'?(sharing?lastPage?.canvas:sharedImage):localPDF?localPDF.canvas:null
+  if(pdfSource){
+   const projection=u.board?.project?.(camera,w,h),matrix=Array.isArray(projection)?screenMatrix(projection):projection?.matrix
+   if(!matrix){if(worldPdf){worldLayer.hidden=true}return}
+   if(worldId)worldStop()
+   if(!worldPdf){worldPdf=document.createElement('canvas');worldPdf.className='world-pdf';worldSurface.replaceChildren();worldSurface.append(worldPdf)}
+   const version=pdfSource===lastPage?.canvas?lastPage.version:0
+   if(worldPdfSource!==pdfSource||worldPdfVersion!==version){
+    worldPdf.width=pdfSource.width;worldPdf.height=pdfSource.height;worldPdf.getContext('2d').drawImage(pdfSource,0,0);worldPdfSource=pdfSource;worldPdfVersion=version
+   }
+   applyProjection(projection,matrix);soundButton.hidden=true;return
+  }
+  const video=hereShared?.kind==='youtube'&&hereShared.videoId!==worldFailedId
+  if(!video){if(worldId||worldPdf)worldStop();return}
+  const projection=u.board?.project?.(camera,w,h),matrix=Array.isArray(projection)?screenMatrix(projection):projection?.matrix
+  if(worldId!==hereShared.videoId)startWorldVideo(hereShared)
+  const returning=!worldVisible
+  worldVisible=true;applyProjection(projection,matrix)
   soundButton.hidden=false;$('smartWorldSoundLabel').textContent=worldMuted?'🔊 صوت الشاشة':'🔇 كتم الشاشة'
   if(returning||Date.now()-worldSyncAt>1400){worldSyncAt=Date.now();worldSync(returning)}
  }
- document.addEventListener?.('visibilitychange',()=>{if(document.hidden&&worldId)worldStop()})
+ document.addEventListener?.('visibilitychange',()=>{if(document.hidden&&(worldId||worldPdf))worldStop()})
  function toggleWorldSound(){
   if(!worldVisible||!worldPlayer)return false
   try{worldMuted=!worldMuted;if(worldMuted)worldPlayer.mute();else{worldPlayer.unMute();worldSync(true)}$('smartWorldSoundLabel').textContent=worldMuted?'🔊 صوت الشاشة':'🔇 كتم الشاشة';return true}catch{return false}

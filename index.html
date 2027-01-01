@@ -180,8 +180,12 @@
       <div id="smartPdf">
         <div class="smart-row"><label class="smart-file">ملف PDF <input id="smartChoose" type="file" accept="application/pdf,.pdf"></label><button id="smartHandout">ملزمة أمنية البيانات</button><a id="smartNative" class="smart-link" target="_blank" rel="noopener noreferrer" hidden>فتح العارض الخارجي</a></div>
         <div class="smart-row"><button id="smartPrev" disabled>السابق</button><output id="smartPage" dir="ltr">—</output><button id="smartNext" disabled>التالي</button></div>
+        <div class="smart-row" id="smartPdfZoom" aria-label="تحكم بحجم العرض">
+          <button id="smartFitPage" aria-pressed="true">ملاءمة الشاشة</button><button id="smartFitWidth" aria-pressed="false">ملء العرض</button>
+          <button id="smartZoomOut" aria-label="تصغير">−</button><input type="range" id="smartZoomRange" min="50" max="300" step="10" value="100" aria-label="تكبير صفحة PDF"><output id="smartZoomValue" dir="ltr">100%</output><button id="smartZoomIn" aria-label="تكبير">+</button>
+        </div>
         <div id="smartPdfStage"><canvas id="smartPdfCanvas" hidden aria-label="صفحة PDF المعروضة"></canvas></div>
-        <p class="smart-help">الملف يبقى على جهازك. عند ضغط «عرض للجميع» تُرسل صورة الصفحة فقط للطلاب في القاعة، ولا يُرفع الملف نفسه.</p>
+        <p class="smart-help">كبّر أو صغّر، واسحب الصفحة لرؤية أي جزء. عند «عرض للجميع» تظهر نفس اللقطة للطلاب، والملف يبقى على جهازك.</p>
       </div>
       <div id="smartYoutube" hidden>
         <form id="smartSearchForm" class="smart-row"><input id="smartSearch" placeholder="ابحث عن فيديو تعليمي" aria-label="بحث يوتيوب"><button type="submit">بحث في YouTube ↗</button></form>
