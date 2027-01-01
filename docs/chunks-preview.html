@@ -1,0 +1,89 @@
+<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>UOT Campus | Chunks Lab</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:#0c1822;color:#edf5f6}main{max-width:1060px;margin:auto;padding:24px 16px}header{display:flex;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap}h1{font-size:clamp(24px,4vw,38px);margin:0}p{line-height:1.7;color:#a8c5cc}small{color:#ffd28b}section{background:#162b37;border:1px solid #365562;border-radius:18px;padding:18px;margin:18px 0}.stats{display:flex;gap:12px;flex-wrap:wrap}.stats b{padding:10px;background:#203e49;border-radius:10px}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;direction:ltr}button{font:inherit;cursor:pointer;color:#e5f4f6;background:#193b4b;border:1px solid #45636f;border-radius:12px;min-height:88px;padding:10px;display:grid;place-content:center;gap:4px;direction:rtl;text-align:center}button:focus-visible{outline:3px solid #eed083}button.active{background:#22564c;border-color:#84e2b0}button.selected{outline:3px solid #ffcc72}button span{font-size:13px;color:#b1d0d5}button.active span{color:#a1f6c3}.log{min-height:46px;color:#bce1e5}.note{font-size:14px;color:#f7d39a}footer{color:#a7bcc4;font-size:13px}@media(max-width:450px){main{padding:16px 9px}section{padding:12px}button{font-size:13px;padding:6px;min-height:84px}}
+</style><main><header><div><small>مرحلة تأسيس • فرع تجريبي مستقل</small><h1>UOT Campus — Chunks Lab</h1></div><div class="note">Rody | Prototype</div></header><p>اختبار تحميل أجزاء البيئة عند الاقتراب وإزالتها عند الابتعاد. اختر منطقة لتجرب انتقال اللاعب. لا تمثل هذه الشبكة خريطة الجامعة أو ترتيب مبانيها الحقيقي.</p><section><div class="stats" aria-live="polite"><b id="count">0 / 9</b><b id="where">الموقع: —</b></div><hr style="border:0;border-top:1px solid #3c5560;margin:16px 0"><div class="grid" id="grid" aria-label="مناطق اختبار افتراضية"></div><p class="log" id="log" aria-live="polite"></p></section><section><h2>مسار العمل</h2><p>أولاً اعتماد تصور خارجي عام، ثم بناء كل منطقة بوحدة مستقلة، ثم مراجعة التفاصيل والواقعية والأداء. قسم علوم الحاسوب الحالي محفوظ دون تعديل.</p></section><footer>النسخة الحالية للعبة غير متأثرة بهذا الملف. هذه تجربة تقنية فقط وليست مشهدًا ثلاثي الأبعاد مكتملًا.</footer></main>
+<script>
+// Generic, engine-independent lazy chunk lifecycle. No live game changes.
+function rectDistance(x, z, bounds) {
+  const dx = Math.max(bounds.minX - x, 0, x - bounds.maxX);
+  const dz = Math.max(bounds.minZ - z, 0, z - bounds.maxZ);
+  return Math.hypot(dx, dz);
+}
+class ChunkManager {
+  constructor({scene, loadRadius=36, unloadRadius=52}) {
+    if (!scene || typeof scene.add !== 'function' || typeof scene.remove !== 'function') throw new TypeError('scene adapter required');
+    if (!Number.isFinite(loadRadius) || !Number.isFinite(unloadRadius) || loadRadius < 0 || unloadRadius <= loadRadius) throw new RangeError('unload radius must exceed load radius');
+    this.scene=scene; this.loadRadius=loadRadius; this.unloadRadius=unloadRadius;
+    this.chunks=new Map(); this.active=new Map(); this.disposed=false;
+  }
+  register({id,bounds,build,release=()=>{}}) {
+    if(this.disposed) throw new Error('manager disposed');
+    if(typeof id!=='string'||!id.trim()||this.chunks.has(id)) throw new Error('invalid or duplicate chunk id');
+    if(!bounds||!['minX','minZ','maxX','maxZ'].every(k=>Number.isFinite(bounds[k]))||bounds.minX>=bounds.maxX||bounds.minZ>=bounds.maxZ) throw new TypeError('invalid bounds');
+    if(typeof build!=='function'||typeof release!=='function') throw new TypeError('invalid chunk factory');
+    this.chunks.set(id,{id,bounds:{...bounds},build,release});
+    return this;
+  }
+  sync(x,z) {
+    if(this.disposed) throw new Error('manager disposed');
+    if(!Number.isFinite(x)||!Number.isFinite(z)) throw new TypeError('invalid observer position');
+    const loaded=[],unloaded=[];
+    for(const [id,c] of this.chunks) {
+      const d=rectDistance(x,z,c.bounds);
+      if(this.active.has(id)) {
+        if(d>this.unloadRadius) {this.unload(id); unloaded.push(id);}
+      } else if(d<=this.loadRadius) {
+        const group=c.build();
+        if(!group || typeof group!=='object' || typeof group.then==='function') throw new TypeError('chunk factory must return a synchronous group');
+        this.scene.add(group); this.active.set(id,group); loaded.push(id);
+      }
+    }
+    return {loaded,unloaded,active:[...this.active.keys()]};
+  }
+  unload(id) {
+    if(!this.active.has(id)) return false;
+    const group=this.active.get(id);
+    this.scene.remove(group);
+    this.active.delete(id);
+    this.chunks.get(id).release(group);
+    return true;
+  }
+  dispose() {
+    if(this.disposed) return;
+    for(const id of [...this.active.keys()]) this.unload(id);
+    this.chunks.clear(); this.disposed=true;
+  }
+}
+
+// Planning catalogue only: identifiers remain stable; no inferred dimensions or locations.
+const EXPANSION_ZONES=Object.freeze([
+ {id:'existing-cs',label:'علوم الحاسوب',status:'existing',phase:0},
+ {id:'outdoor-links',label:'الشوارع والممرات والساحات',status:'reference-needed',phase:1},
+ {id:'main-pitch',label:'الملعب الرئيسي',status:'reference-needed',phase:2},
+ {id:'student-center',label:'السنتر',status:'reference-needed',phase:2},
+ {id:'colleges',label:'الكليات والمباني',status:'reference-needed',phase:3},
+ {id:'labs',label:'المعامل',status:'reference-needed',phase:3},
+ {id:'central-library',label:'المكتبة المركزية',status:'reference-needed',phase:4},
+ {id:'campus-monument',label:'النصب',status:'reference-needed',phase:4},
+ {id:'landscape',label:'التشجير والإنارة والتفاصيل',status:'reference-needed',phase:5},
+].map(Object.freeze));
+
+const grid=document.getElementById('grid'),labels=new Map(EXPANSION_ZONES.map(z=>[z.id,z.label]));
+const nodes=new Map(),objects=new Set(),states=new Map();
+const scene={add:g=>objects.add(g),remove:g=>objects.delete(g)};
+const engine=new ChunkManager({scene,loadRadius:24,unloadRadius:35});
+EXPANSION_ZONES.forEach((z,i)=>{
+ const x=(i%3)*34, y=Math.floor(i/3)*34;
+ states.set(z.id,{x:x+10,z:y+10});
+ engine.register({id:z.id,bounds:{minX:x,minZ:y,maxX:x+20,maxZ:y+20},build:()=>({id:z.id})});
+ const b=document.createElement('button'); b.type='button'; const title=document.createElement('strong');title.textContent=z.label;const status=document.createElement('span');status.textContent='غير محمّل';b.append(title,status);grid.append(b);nodes.set(z.id,{b,status});b.onclick=()=>select(z.id);
+});
+function select(id){
+ const p=states.get(id),r=engine.sync(p.x,p.z), active=new Set(r.active);
+ for(const [key,{b,status}] of nodes){b.classList.toggle('active',active.has(key));b.classList.toggle('selected',key===id);b.setAttribute('aria-pressed',String(key===id));status.textContent=active.has(key)?'محمّل':'غير محمّل';}
+ document.getElementById('count').textContent='محمّل: '+objects.size+' / '+states.size;
+ document.getElementById('where').textContent='الموقع التجريبي: '+labels.get(id);
+ document.getElementById('log').textContent='تم تحميل: '+(r.loaded.map(k=>labels.get(k)).join('، ')||'لا جديد')+' | تم إزالة: '+(r.unloaded.map(k=>labels.get(k)).join('، ')||'لا شيء');
+}
+select(EXPANSION_ZONES[0].id);
+</script></html>
