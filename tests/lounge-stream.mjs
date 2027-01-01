@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import {createLoungeStream} from '../src/loungeStream.js'
-const track={kind:'video',stopped:false,stop(){this.stopped=true}},capture={getTracks:()=>[track],getVideoTracks:()=>[track]}
+const track={kind:'video',stopped:false,stop(){this.stopped=true}},audio={kind:'audio',stopped:false,stop(){this.stopped=true}},capture={getTracks:()=>[track,audio],getVideoTracks:()=>[track],getAudioTracks:()=>[audio]}
 let pickerCalls=0
-Object.defineProperty(globalThis,'navigator',{configurable:true,value:{mediaDevices:{async getDisplayMedia(opts){pickerCalls++;assert.equal(opts.audio,false);return capture}}}})
+Object.defineProperty(globalThis,'navigator',{configurable:true,value:{mediaDevices:{async getDisplayMedia(opts){pickerCalls++;assert.equal(opts.audio,true);return capture}}}})
 class MockPC{
  static all=[]
  constructor(){this.connectionState='new';this.tracks=[];MockPC.all.push(this)}
@@ -21,7 +21,7 @@ const host=createLoungeStream({send:m=>(a.push(m),true),self:()=> 'a',peers:()=>
 await host.toggle();assert.equal(pickerCalls,0)
 hostSeat='lecturer';await host.toggle();assert.equal(pickerCalls,1);assert(host.sharing);assert(a.some(m=>m.type==='lecture-stream'&&m.enabled))
 await host.receive({type:'lecture-stream',host:'a'});await new Promise(r=>setTimeout(r,20))
-assert(a.some(m=>m.type==='lecture-signal'&&m.to==='b'&&m.data.kind==='offer'));assert(!a.some(m=>m.to==='c'))
+assert(a.some(m=>m.type==='lecture-signal'&&m.to==='b'&&m.data.kind==='offer'));assert(!a.some(m=>m.to==='c'));assert.deepEqual(MockPC.all[0].tracks,[track,audio])
 const viewer=createLoungeStream({send:m=>(b.push(m),true),self:()=> 'b',peers:()=>[{id:'a',chair:'lecturer'}],chair:()=>viewerSeat,connected:()=>true,onStream:s=>viewerMedia.push(s),notice(){}})
 await viewer.receive({type:'lecture-stream',host:'a'})
 await viewer.receive({type:'lecture-signal',from:'a',data:{kind:'offer',sdp:'synthetic-offer'}})
@@ -29,5 +29,5 @@ assert(b.some(m=>m.type==='lecture-signal'&&m.to==='a'&&m.data.kind==='answer'))
 await host.receive({type:'lecture-signal',from:'b',data:{kind:'answer',sdp:'synthetic-answer'}})
 MockPC.all.at(-1).ontrack({streams:[capture]});assert.equal(viewerMedia.at(-1),capture)
 viewerSeat=null;viewer.reconcile();assert.equal(viewerMedia.at(-1),null)
-host.stop();assert(track.stopped);assert(a.some(m=>m.type==='lecture-stream'&&!m.enabled));assert.equal(hostMedia.at(-1),null)
-console.log('PASS: no capture without lecturer seat, explicit picker, video only, peer offer-answer, seated viewers, stop track')
+host.stop();assert(track.stopped&&audio.stopped);assert(a.some(m=>m.type==='lecture-stream'&&!m.enabled));assert.equal(hostMedia.at(-1),null)
+console.log('PASS: no capture without lecturer seat, explicit picker, source video and optional source audio, peer offer-answer, seated viewers, stop track')

@@ -19,6 +19,11 @@ s.frame({},800,500,true)
 assert.equal(document.getElementById('worldVideoLayer').hidden,false)
 assert.equal(document.getElementById('worldVideoSurface').children[0].className,'world-pdf')
 assert.equal(document.getElementById('smartWorldSound').hidden,true)
+s.setViewer(true);board.project=()=>null
+s.frame({},800,500,true);assert(document.getElementById('worldVideoLayer').classList.contains('viewer'));assert.equal(document.getElementById('lectureWaiting').hidden,true)
+assert(s.rotateViewer());assert(document.getElementById('worldVideoLayer').classList.contains('viewer-rotated'))
+s.setViewer(false);assert(!document.getElementById('worldVideoLayer').classList.contains('viewer'));assert(document.getElementById('lectureViewer').hidden)
+board.project=()=>[{x:100,y:100},{x:500,y:100},{x:500,y:240},{x:100,y:240}]
 s.hideWorld()
 root.hidden=false;s.open(board,'Test','test')
 assert.equal(document.getElementById('smartPage').textContent,'2 / 5');assert.equal(document.getElementById('smartNext').disabled,true)
@@ -54,3 +59,17 @@ s.hideWorld();assert.equal(document.getElementById('worldVideoLayer').hidden,tru
 document.getElementById('smartStopShare').onclick();assert.equal(calls.filter(m=>m.type==='screen-stop').length,stopped+1)
 s.receive({type:'screen',room:'test',state:null})
 console.log('PASS: one-click sharing, projected video stays on after X and looking away, explicit stop, PDF visible to viewers')
+
+// Synthetic classroom media: verify same captured stream stays in place while rotating / returning.
+unit.r.id='G02';s.updateClass(unit)
+const fakeStream={getAudioTracks:()=>[{kind:'audio'}]}
+s.setLectureStream(fakeStream,false);s.setViewer(true);s.frame({},800,500,true)
+const lecture=document.getElementById('worldVideoSurface').children[0]
+assert.equal(lecture.srcObject,fakeStream);assert.equal(lecture.muted,false)
+assert.equal(document.getElementById('lectureViewerSound').hidden,false)
+s.rotateViewer();s.frame({},500,800,true);assert.equal(document.getElementById('worldVideoSurface').children[0],lecture)
+s.toggleWorldSound();assert.equal(lecture.muted,true)
+s.setViewer(false);s.frame({},800,500,true);assert.equal(document.getElementById('worldVideoSurface').children[0],lecture)
+s.setLectureStream(fakeStream,true);s.frame({},800,500,true);assert.equal(document.getElementById('worldVideoSurface').children[0].muted,true)
+s.setLectureStream(null);s.setViewer(true);s.frame({},800,500,true);assert.equal(document.getElementById('lectureWaiting').hidden,false)
+s.setViewer(false);console.log('PASS: full-window viewer, rotation, same media, remote audio mute, local preview muted, waiting state')

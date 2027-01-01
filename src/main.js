@@ -165,7 +165,10 @@ function moveBetweenZones(lastX){
 function setLoungeWatch(enabled){
  const next=enabled===true&&!!loungeSeatId&&loungeSeatId!==LECTURER&&!dialog
  if(next===loungeWatching)return
- loungeWatching=next;document.body.classList.toggle('lounge-watch',next);clearKeys();renderOnce=true
+ loungeWatching=next;document.body.classList.toggle('lounge-watch',next);clearKeys()
+ smartScreen?.setViewer(next)
+ if(next)releaseWalkLock()
+ renderOnce=true
 }
 function setLoungeChair(id){
  if(id===loungeSeatId)return
@@ -398,6 +401,10 @@ function walk(dt){
   const speed=k('KeyC')?1.5:k('ShiftLeft')||k('ShiftRight')?5.75:3.16
   const step=dt*speed/Math.max(1,Math.hypot(x,z))
   const lastX=p.x,lastZ=p.z
+  if(indoor()&&!loungeDoorOpen&&Math.hypot(x,z)>.1&&nearLoungeDoor({...p,zone:floor})){
+    loungeDoorOpen=true;inside?.setLoungeDoor(true)
+    if(multiplayer?.connected)multiplayer.sendLounge({type:'lounge-door',open:true})
+  }
   p.x+=step*(x*Math.cos(p.yaw)+z*Math.sin(p.yaw))
   p.z+=step*(x*Math.sin(p.yaw)-z*Math.cos(p.yaw))
   p.dy-=dt*14.62;p.jump=Math.max(0,p.jump+p.dy*dt)
@@ -662,6 +669,9 @@ function inputs(){
   $('use').onclick=use
   $('smartOpen').onclick=openSmartScreen
   $('loungeWatch').onclick=()=>setLoungeWatch(true)
+  $('lectureViewerBack').onclick=()=>{setLoungeWatch(false);if(!touchMode)lockMouse()}
+  $('lectureViewerRotate').onclick=()=>smartScreen?.rotateViewer()
+  $('lectureViewerSound').onclick=()=>smartScreen?.toggleWorldSound()
   $('loungeShare').onclick=toggleLectureShare
   $('smartWorldSound').onclick=()=>{if(!smartScreen?.toggleWorldSound())openSmartScreen()}
   $('respawn').onclick=respawn
@@ -711,13 +721,13 @@ function inputs(){
       walkHadLock=true;lockedAt=performance.now();lockPending=false;fallbackTip=false;safeRelease(game,lookDrag.clear());return
     }
     const had=walkHadLock;walkHadLock=false;lockPending=false
-    if(loungeWatching){setLoungeWatch(false);return}
+    if(loungeWatching)return
     if(pauseAfterUnlock({hadLock:had,active,dialog,touch:touchMode,arcade:arcade?.active,now:performance.now(),ignoreUntil:Math.max(walkUnlockUntil,ignoreDriveUnlockUntil)}))showPanel('menu')
     else if(active&&!dialog&&!touchMode)fallbackTip=true
   })
   document.addEventListener('pointerlockerror',()=>{if(document.pointerLockElement!==game&&!touchMode){lockPending=false;fallbackTip=true}})
   document.addEventListener('mousemove',e=>{
-    if(!active||dialog||touchMode||arcade?.active)return
+    if(!active||dialog||touchMode||arcade?.active||loungeWatching)return
     if(document.pointerLockElement===game){
       if(e.isTrusted&&performance.now()-lockedAt<220&&Math.hypot(e.movementX,e.movementY)>100)return
       look(e.movementX,e.movementY)
@@ -755,7 +765,12 @@ function inputs(){
     if(!active&&e.target?.closest?.('#launch select,#launch button'))return
     const c=e.code,editable=!!e.target?.closest?.('input,textarea,select,[contenteditable=true]')
     if(editable&&c!=='Escape')return
-    if(loungeWatching){if(!e.repeat&&(c==='KeyH'||c==='Escape')){e.preventDefault();setLoungeWatch(false)}return}
+    if(loungeWatching){
+      if(!e.repeat&&(c==='KeyH'||c==='Escape')){e.preventDefault();setLoungeWatch(false);if(c==='KeyH'&&!touchMode)lockMouse()}
+      else if(!e.repeat&&c==='KeyR'){e.preventDefault();smartScreen?.rotateViewer()}
+      else if(!e.repeat&&c==='Digit7'){e.preventDefault();smartScreen?.toggleWorldSound()}
+      return
+    }
     if(!dialog&&active&&!e.repeat&&c==='KeyH'&&loungeSeatId&&loungeSeatId!==LECTURER){e.preventDefault();setLoungeWatch(true);return}
     const trigger=id=>{e.preventDefault();return clickShortcut(document,id)}
     if(!dialog&&active&&football?.active){
@@ -966,7 +981,7 @@ async function init(){
     return {data,image}
    }});
   $('locationMarkerOpen').onclick=openLocationMarker;
-  loungeStream=createLoungeStream({send:payload=>multiplayer?.sendLounge(payload),self:()=>multiplayer?.selfId,peers:()=>multiplayer?.loungePeers||[],chair:()=>loungeSeatId,connected:()=>!!multiplayer?.connected,onStream:stream=>smartScreen?.setLectureStream(stream),notice})
+  loungeStream=createLoungeStream({send:payload=>multiplayer?.sendLounge(payload),self:()=>multiplayer?.selfId,peers:()=>multiplayer?.loungePeers||[],chair:()=>loungeSeatId,connected:()=>!!multiplayer?.connected,onStream:(stream,local)=>smartScreen?.setLectureStream(stream,local),notice})
   smartScreen=createSmartScreen({send:payload=>multiplayer?.sendScreen(payload),self:()=>multiplayer?.selfId,connected:()=>!!multiplayer?.connected,current:currentSmartClass})
   phone=createPhone({
    clock:()=>campusTime().label,

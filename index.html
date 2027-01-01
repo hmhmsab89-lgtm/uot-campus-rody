@@ -8,6 +8,10 @@
 <body>
   <canvas id="game" aria-label="جولة ثلاثية الأبعاد في الجامعة التكنولوجية"></canvas>
   <div id="worldVideoLayer" hidden aria-hidden="true"><div id="worldVideoSurface"></div></div>
+  <div id="lectureViewer" hidden aria-label="وضع مشاهدة المحاضرة">
+    <div id="lectureWaiting">بانتظار عرض المحاضر…</div>
+    <div id="lectureViewerControls"><button id="lectureViewerRotate" title="تدوير العرض (R)" aria-label="تدوير العرض">↻</button><button id="lectureViewerSound" title="صوت العرض (7)" aria-label="صوت العرض" hidden>🔊</button><button id="lectureViewerBack" title="العودة لمقعد الطالب (H)" aria-label="العودة لمقعد الطالب">↩</button></div>
+  </div>
   <div id="hud">
     <output id="fps" dir="ltr" hidden></output>
     <div class="brand" dir="ltr">

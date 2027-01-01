@@ -54,3 +54,17 @@ body.football #loungeShare{display:none!important}
 #loungeWatch kbd{font:700 12px/1 system-ui;background:#112329;color:white;border:1px solid #abdfc7;border-radius:4px;padding:4px}
 body.lounge-watch #hud{visibility:hidden!important}
 body.football #loungeWatch{display:none!important}
+
+/* Full-window lecture viewer uses the same live media element, not a second connection. */
+#lectureViewer{position:fixed;inset:0;z-index:6;pointer-events:none;display:grid;place-items:center;color:#d5e8eb;font-weight:700}
+#lectureWaiting{padding:12px 18px;border-radius:12px;background:#101e28dd}
+#lectureViewerControls{position:absolute;top:max(10px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));display:flex;gap:7px;pointer-events:auto;direction:ltr}
+#lectureViewerControls button{width:44px;height:44px;border:1px solid #a6c3c977;border-radius:10px;background:#13252cc9;color:#fff;font-size:23px;cursor:pointer;touch-action:manipulation}
+#worldVideoLayer.viewer{z-index:5;background:#080b0f;clip-path:none!important}
+#worldVideoLayer.viewer #worldVideoSurface{inset:0!important;width:100%!important;height:100%!important;border:0;border-radius:0;box-shadow:none;background:#080b0f;transform:none!important;clip-path:none!important;transform-origin:center!important;display:grid;place-items:center}
+#worldVideoLayer.viewer.viewer-rotated #worldVideoSurface{inset:auto!important;left:50%!important;top:50%!important;width:100dvh!important;height:100dvw!important;transform:translate(-50%,-50%) rotate(90deg)!important}
+#worldVideoLayer.viewer #worldVideoSurface .world-pdf,#worldVideoLayer.viewer #worldVideoSurface .lecture-video{width:100%;height:100%;object-fit:contain}
+#worldVideoLayer.viewer #worldVideoSurface iframe{width:min(100%,177.778dvh);height:min(100%,56.25dvw);aspect-ratio:16/9}
+#worldVideoLayer.viewer.viewer-rotated #worldVideoSurface iframe{width:min(100%,177.778dvw);height:min(100%,56.25dvh)}
+body.lounge-watch #game{cursor:default}
+body.lounge-watch::after{content:'';position:fixed;inset:0;background:#080b0f;pointer-events:none;z-index:4}

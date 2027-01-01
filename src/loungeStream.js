@@ -21,7 +21,7 @@ export function createLoungeStream({send,self,peers,chair,connected,onStream,not
   const pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]})
   const p={pc,pending:[]};links.set(id,p)
   pc.onicecandidate=e=>{if(e.candidate&&links.get(id)===p)send({type:'lecture-signal',to:id,data:{kind:'ice',candidate:e.candidate.toJSON?.()??e.candidate}})}
-  pc.ontrack=e=>{if(links.get(id)!==p||!mayWatch()||id!==host)return;remote=e.streams[0]||new MediaStream([e.track]);onStream(remote)}
+  pc.ontrack=e=>{if(links.get(id)!==p||!mayWatch()||id!==host)return;remote=e.streams[0]||remote||new MediaStream();if(!e.streams[0]&&!remote.getTracks().includes(e.track))remote.addTrack(e.track);onStream(remote,false)}
   pc.onconnectionstatechange=()=>{if(['failed','closed'].includes(pc.connectionState)){closeLink(id);if(id===host&&host!==self())clearRemote();if(pc.connectionState==='failed')notice('اتصال العرض المباشر تعذّر عند أحد الطلاب.')}}
   return p
  }
@@ -29,7 +29,7 @@ export function createLoungeStream({send,self,peers,chair,connected,onStream,not
   try{
    if(!local||host!==self()||links.has(id))return
    const p=link(id)
-   for(const track of local.getVideoTracks())p.pc.addTrack(track,local)
+   for(const track of local.getTracks())if(track.kind==='video'||track.kind==='audio')p.pc.addTrack(track,local)
    const offer=await p.pc.createOffer();if(links.get(id)!==p)return
    await p.pc.setLocalDescription(offer)
    send({type:'lecture-signal',to:id,data:{kind:'offer',sdp:p.pc.localDescription.sdp}})
@@ -83,13 +83,13 @@ export function createLoungeStream({send,self,peers,chair,connected,onStream,not
   if(!navigator.mediaDevices?.getDisplayMedia||typeof RTCPeerConnection==='undefined'){notice('مشاركة الشاشة تتطلب متصفح حاسوبي يدعم اختيار الشاشة.');return}
   const seq=++generation;pending=true
   try{
-   const captured=await navigator.mediaDevices.getDisplayMedia({video:{width:{ideal:1280,max:1920},height:{ideal:720,max:1080},frameRate:{ideal:12,max:20}},audio:false})
+   const captured=await navigator.mediaDevices.getDisplayMedia({video:{width:{ideal:1280,max:1920},height:{ideal:720,max:1080},frameRate:{ideal:12,max:20}},audio:true})
    if(seq!==generation||!canTeach()){captured.getTracks().forEach(t=>t.stop());return}
    if(!captured.getVideoTracks().length){captured.getTracks().forEach(t=>t.stop());return}
-   local=captured;onStream(local)
+   local=captured;onStream(local,true)
    for(const track of local.getVideoTracks())track.onended=()=>{stop();notice('توقفت مشاركة الشاشة')}
    if(!send({type:'lecture-stream',enabled:true})){stop(false);notice('انقطع اتصال الأونلاين');return}
-   notice('تم اختيار شاشتك. العرض للطلاب الجالسين فقط.')
+   notice(captured.getAudioTracks().length?'تمت مشاركة الشاشة وصوت المصدر للطلاب.':'تمت مشاركة الشاشة فقط. اختر مشاركة الصوت من نافذة المتصفح إذا كان متاحاً.')
   }catch(e){if(seq===generation&&e?.name!=='NotAllowedError')notice('تعذّر اختيار الشاشة.')}
   finally{if(seq===generation)pending=false}
  }
