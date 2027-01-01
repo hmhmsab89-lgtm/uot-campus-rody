@@ -37,3 +37,7 @@ assert(voiceCss.includes('button[aria-pressed=false] .voiceMuteSlash{display:blo
 assert(voiceCss.includes('button[data-shortcut]::after{content:none!important;display:none!important}'))
 assert(!voiceCss.includes('#onlineVoiceControls button kbd{display:none}'))
 console.log('PASS: voice mute marks confined to icons, separate visible keyboard badges')
+assert(voiceCss.includes('top:calc(var(--pad) + 158px);bottom:auto'))
+assert(voiceCss.includes('top:calc(var(--pad) + 136px);max-width:47vw'))
+assert(voiceCss.includes('not(:has(#onlineVoiceControls:not([hidden]))) .objective'))
+console.log('PASS: mobile/tablet mission reserves room below voice controls')

@@ -136,3 +136,20 @@ body.arcade-active #onlineOpen,body.arcade-active #onlineVoiceHud{display:none!i
 #onlineVoiceControls button kbd{position:static;display:grid;place-items:center;min-width:18px;height:15px;font:800 11px/1 system-ui,sans-serif;border:1px solid #8cc8c2;border-radius:4px;padding:0 3px;background:#10222b;color:#fff;direction:ltr}
 @media(max-width:470px){#onlineVoiceControls{top:calc(var(--pad) + 81px)}#onlineVoiceControls button{width:34px;height:44px;padding:2px 3px}}
 body.arcade-active #onlineVoiceControls{display:none!important}
+
+/* Keep the mission in a reserved row below navigation and voice on touch
+   displays, regardless of the old portrait/landscape objective offsets. */
+@media (pointer:coarse), (max-width:950px){
+ body.playing #hud .objective{top:calc(var(--pad) + 158px);bottom:auto;right:var(--pad);max-width:min(43vw,280px);padding:7px 12px;border-radius:8px 0 0 8px;pointer-events:none}
+ body.playing #hud:not(:has(#onlineVoiceControls:not([hidden]))) .objective{top:calc(var(--pad) + 102px)}
+ body.playing #hud .objective .mission{font-size:12px;gap:12px}
+ body.playing #hud #goal{font-size:clamp(12px,2.5vw,15px);line-height:1.45;white-space:normal;overflow-wrap:anywhere}
+}
+@media(max-width:470px){
+ body.playing #hud .objective{top:calc(var(--pad) + 136px);max-width:47vw;padding:5px 9px}
+ body.playing #hud:not(:has(#onlineVoiceControls:not([hidden]))) .objective{top:calc(var(--pad) + 84px)}
+}
+@media (max-height:500px) and (orientation:landscape) and (pointer:coarse){
+ body.playing #hud .objective{max-width:27vw;padding:5px 8px}
+ body.playing #hud #goal{font-size:12px}
+}

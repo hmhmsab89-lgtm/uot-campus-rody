@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 const nodes=new Map(),calls=[],canvasContext={fillRect(){},drawImage(){},fillText(){}}
-function element(){return {hidden:false,disabled:false,children:[],style:{},classList:{values:new Set(),toggle(k,v){if(v)this.values.add(k);else this.values.delete(k)},remove(k){this.values.delete(k)},contains(k){return this.values.has(k)}},value:'',textContent:'',isConnected:true,width:100,height:100,setAttribute(){},append(v){this.children.push(v)},replaceChildren(){this.children=[]},getContext(){return canvasContext}}}
+function element(){return {hidden:false,disabled:false,children:[],style:{},classList:{values:new Set(),toggle(k,v){if(v)this.values.add(k);else this.values.delete(k)},remove(k){this.values.delete(k)},contains(k){return this.values.has(k)}},value:'',textContent:'',isConnected:true,width:100,height:100,setAttribute(){},append(v){this.children.push(v)},replaceChildren(){this.children=[]},getContext(){return canvasContext},toDataURL(type){return 'data:'+type+';base64,iVBORw0KGgoAAA=='}}}
 globalThis.document={getElementById(id){if(!nodes.has(id))nodes.set(id,element());return nodes.get(id)},createElement:element}
 globalThis.location={href:'https://example.test/game/',origin:'https://example.test'}
 class MockImage {constructor(){this.width=200;this.height=100}set src(v){this.value=v;this.onload?.()}}
@@ -97,3 +97,27 @@ s.toggleWorldSound();assert.equal(gainNode.gain.value,0)
 s.toggleWorldSound();assert.equal(gainNode.gain.value,1)
 s.releaseLectureAudio();assert(contextClosed);assert(audioNode.disconnected&&gainNode.disconnected)
 console.log('PASS: separate clean-seat/full-window modes, pre-unlocked automatic lecture audio and mute/cleanup')
+
+// User-chosen raster image: local preview, explicit share, zoom, late join and invalid file.
+s.setLectureStream(null);s.setViewer(false);root.hidden=false;s.open(board,'Test','G02')
+const png=new Blob([Uint8Array.from([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a,0,0,0,0])],{type:'image/png'});png.name='slide.png'
+const beforeImage=calls.filter(m=>m.type==='screen-share').length
+document.getElementById('smartImageChoose').onchange({target:{files:[png],value:'slide.png'}})
+await new Promise(r=>setTimeout(r,20))
+assert.equal(document.getElementById('smartPage').textContent,'صورة')
+assert.equal(document.getElementById('smartPdfCanvas').hidden,false)
+assert(!document.getElementById('smartShare').hidden)
+assert.equal(calls.filter(m=>m.type==='screen-share').length,beforeImage,'no photo leaves device until explicit share')
+document.getElementById('smartShare').onclick()
+await new Promise(r=>setTimeout(r,550))
+assert(calls.some(m=>m.type==='screen-share'&&m.kind==='pdf'&&m.page===1&&m.total===1&&m.image.startsWith('data:image/png')))
+document.getElementById('smartZoomIn').onclick();await new Promise(r=>setTimeout(r,550))
+assert.equal(document.getElementById('smartZoomValue').textContent,'115%')
+root.hidden=true;s.close();s.frame({},800,500,true)
+assert.equal(document.getElementById('worldVideoSurface').children[0].className,'world-pdf')
+root.hidden=false;document.getElementById('smartStopShare').onclick();s.receive({type:'screen',room:'G02',state:null})
+const bad=new Blob(['not an image'],{type:'image/png'});bad.name='invalid.png'
+document.getElementById('smartImageChoose').onchange({target:{files:[bad],value:'invalid.png'}})
+await new Promise(r=>setTimeout(r,20))
+assert(document.getElementById('smartStatus').textContent.includes('ليس صورة مدعومة'))
+console.log('PASS: local raster image preview, private until share, viewport zoom, board display, invalid-image rejection')

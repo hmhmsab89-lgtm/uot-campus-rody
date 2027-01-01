@@ -64,9 +64,9 @@ export function createSmartScreen({send=()=>false,self=()=>null,connected=()=>fa
   for(const id of ['smartFitPage','smartFitWidth','smartZoomOut','smartZoomIn','smartZoomRange'])$(id).disabled=zoomDisabled
   $('smartFitPage').setAttribute('aria-pressed',String(pdfView.mode==='contain'));$('smartFitWidth').setAttribute('aria-pressed',String(pdfView.mode==='width'))
   $('smartZoomRange').value=String(Math.round(pdfView.zoom*100));$('smartZoomValue').textContent=Math.round(pdfView.zoom*100)+'%'
-  $('smartPage').textContent=remote&&shared.kind==='pdf'?shared.page+' / '+shared.total:doc?page+' / '+doc.numPages:'—'
+  $('smartPage').textContent=remote&&shared.kind==='pdf'?shared.page+' / '+shared.total:doc?page+' / '+doc.numPages:lastPage?.imageFile?'صورة':'—'
   $('smartPdfTab').disabled=$('smartRestore').disabled=remote;$('smartYoutubeTab').disabled=false
-  $('smartChoose').disabled=$('smartHandout').disabled=remote
+  $('smartChoose').disabled=$('smartImageChoose').disabled=$('smartHandout').disabled=remote
   $('smartSearchForm').hidden=$('smartVideoForm').hidden=false
   $('smartShare').hidden=mode==='youtube'||remote||sharing||!connected()||!hasMedia
   $('smartStopShare').hidden=!sharing&&!shared
@@ -101,7 +101,7 @@ export function createSmartScreen({send=()=>false,self=()=>null,connected=()=>fa
  }
  async function sharpenPage(target,revision){
   const active=lastPage
-  if(!active||isRemote()||sharpRev!==revision)return
+  if(!active||!active.pdfPage||isRemote()||sharpRev!==revision)return
   const sharp=document.createElement('canvas')
   try{
    const r=renderSharpPdf(active.pdfPage,sharp,pdfView);sharpTask=r.task
@@ -117,7 +117,9 @@ export function createSmartScreen({send=()=>false,self=()=>null,connected=()=>fa
   // at the chosen zoom when the adjustment settles.
   const preview=document.createElement('canvas')
   viewRect=drawPdfViewport(lastPage.source,preview,pdfView);lastPage.canvas=preview;presentPdf(target)
-  if(immediate)sharpenPage(target,rev)
+  if(lastPage.imageFile){
+   if(sharing){if(immediate)publishPDF();else sharpTimer=setTimeout(()=>{if(sharpRev===rev&&!isRemote())publishPDF()},160)}
+  }else if(immediate)sharpenPage(target,rev)
   else sharpTimer=setTimeout(()=>sharpenPage(target,rev),160)
  }
  function setPdfZoom(z){if(!lastPage||isRemote())return;pdfView=zoomPdfView(pdfView,z);renderPdfView()}
@@ -166,6 +168,38 @@ export function createSmartScreen({send=()=>false,self=()=>null,connected=()=>fa
    const loaded=await loading.promise
    if(seq!==token){loaded.destroy?.().catch(()=>{});return}doc=loaded;page=1;buttons();await drawPage()
   }catch(e){if(seq===token){doc=null;buttons();info('تعذّر فتح الملف داخل الشاشة، جرّب العارض الخارجي.')}}
+ }
+ // Local photo decoding and viewport rendering reuse the existing one-page
+ // raster sharing protocol. The original photo and its metadata stay local.
+ async function openImage(file){
+  if(isRemote())return
+  if(file.size>32*1024*1024){info('حجم الصورة أكبر من 32 MB');return}
+  const name=String(file.name||'')
+  if(!/\.(jpe?g|png|webp|gif|avif)$/i.test(name)&&!/^image\/(jpeg|png|webp|gif|avif)$/.test(file.type)){info('اختر صورة JPG أو PNG أو WebP أو GIF أو AVIF.');return}
+  const seqBefore=token
+  try{
+   const bytes=new Uint8Array(await file.slice(0,32).arrayBuffer())
+   if(seqBefore!==token||isRemote())return
+   const sig=(...v)=>v.every((x,i)=>bytes[i]===x)
+   const ascii=(i,n)=>String.fromCharCode(...bytes.slice(i,i+n))
+   if(!(sig(0xff,0xd8,0xff)||sig(0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a)||ascii(0,6)==='GIF87a'||ascii(0,6)==='GIF89a'||ascii(0,4)==='RIFF'&&ascii(8,4)==='WEBP'||ascii(4,4)==='ftyp'&&['avif','avis'].includes(ascii(8,4)))){info('هذا الملف ليس صورة مدعومة.');return}
+  }catch{info('تعذّرت قراءة الصورة.');return}
+  stopShare();cleanup();setMode('pdf');const seq=token
+  info('جاري فتح الصورة…')
+  const url=URL.createObjectURL(file)
+  try{
+   const img=new Image()
+   await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=reject;img.src=url})
+   if(seq!==token||isRemote())return
+   const w=img.naturalWidth||img.width,h=img.naturalHeight||img.height
+   if(!(w>0&&h>0)||w*h>60000000)throw Error('image dimensions')
+   const scale=Math.min(1,4096/Math.max(w,h)),source=document.createElement('canvas')
+   source.width=Math.max(1,Math.round(w*scale));source.height=Math.max(1,Math.round(h*scale))
+   const g=source.getContext('2d');g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';g.drawImage(img,0,0,source.width,source.height)
+   lastPage={imageFile:true,source,canvas:document.createElement('canvas'),version:0,page:1,total:1}
+   renderPdfView(board,true);info('الصورة جاهزة · اضغط عرض للجميع لمشاركتها مع الطلاب.')
+  }catch{if(seq===token)info('تعذّر فتح الصورة، جرّب JPG أو PNG.')}
+  finally{URL.revokeObjectURL(url);buttons()}
  }
  function hostVideoState(){
   if(!sharing||mode!=='youtube'||!videoId||!player)return
@@ -406,6 +440,7 @@ export function createSmartScreen({send=()=>false,self=()=>null,connected=()=>fa
  $('smartPdfTab').onclick=()=>{stopShare();setMode('pdf')}
  $('smartYoutubeTab').onclick=()=>{stopShare();++token;render?.cancel?.();setMode('youtube');info('الصق رابط فيديو تعليمي من YouTube.')}
  $('smartChoose').onchange=e=>{const f=e.target.files?.[0];e.target.value='';if(!f)return;if(!/\.pdf$/i.test(f.name)&&f.type!=='application/pdf'){info('اختر ملف PDF فقط');return}if(f.size>50*1024*1024){info('حجم الملف أكبر من 50 MB');return}openPDF(f,f.name)}
+ $('smartImageChoose').onchange=e=>{const f=e.target.files?.[0];e.target.value='';if(f)openImage(f)}
  $('smartHandout').onclick=()=>openPDF(new URL('./phone-handouts/data-security-AI.pdf',location.href).href,'ملزمة أمنية البيانات')
  $('smartPrev').onclick=()=>{if(doc&&page>1&&!isRemote()){page--;buttons();drawPage()}}
  $('smartNext').onclick=()=>{if(doc&&page<doc.numPages&&!isRemote()){page++;buttons();drawPage()}}
@@ -422,7 +457,7 @@ export function createSmartScreen({send=()=>false,self=()=>null,connected=()=>fa
  }
  $('smartSearchForm').onsubmit=e=>{e.preventDefault();const q=$('smartSearch').value.trim();if(q)window.open('https://www.youtube.com/results?search_query='+encodeURIComponent(q),'_blank','noopener,noreferrer')}
  function open(nextBoard,name,id){
-  id=String(id);if(room!==id){cleanup();videoStop();board=nextBoard;room=id;setMode('pdf');info('اختر PDF أو فيديو YouTube.')}
+  id=String(id);if(room!==id){cleanup();videoStop();board=nextBoard;room=id;setMode('pdf');info('اختر صورة أو PDF أو فيديو YouTube.')}
   else board=nextBoard
   if(shared?.kind==='youtube'){setMode('youtube');startVideo(shared.videoId,shared)}
   else if(isRemote()){setMode('pdf');showRemotePDF()}
