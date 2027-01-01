@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>UOT Campus — Rody | معاينة الملعب</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#172e3b;color:#f1f6f7;font-family:Tahoma,Arial,sans-serif}#scene{position:absolute;inset:0;touch-action:none}canvas{display:block;width:100%;height:100%;touch-action:none}.panel{position:absolute;top:max(14px,env(safe-area-inset-top));right:14px;max-width:min(85vw,350px);padding:14px 18px;background:#10222ee8;border:1px solid #f0c96c55;border-radius:15px;box-shadow:0 8px 30px #0004;pointer-events:none}.tag{color:#e5c16b;font-weight:bold;font-size:12px;letter-spacing:1px}h1{font-size:22px;margin:6px 0}p{font-size:12px;color:#c4d4dc;line-height:1.65;margin:0}.controls{position:absolute;bottom:max(18px,env(safe-area-inset-bottom));left:12px;right:12px;display:flex;justify-content:center;gap:8px;flex-wrap:wrap}button{border:1px solid #d6bd7d88;background:#112833ed;color:white;border-radius:10px;padding:12px 17px;font:700 13px Tahoma,Arial;cursor:pointer;box-shadow:0 3px 10px #0005}button.active,button:hover{background:#d9b869;color:#12232b}button:focus-visible{outline:2px solid white}.hint{position:absolute;bottom:82px;left:50%;transform:translateX(-50%);border-radius:20px;background:#0b2029be;padding:8px 13px;font-size:12px;white-space:nowrap}.status{position:absolute;inset:0;display:grid;place-items:center;background:#172e3b;font-size:16px;text-align:center;padding:30px;z-index:4}.status[hidden]{display:none}@media(max-width:600px){h1{font-size:17px}.panel{padding:11px 12px}.controls button{padding:10px 12px;font-size:12px}.hint{font-size:11px;bottom:112px}}
+</style></head>
+<body><div id="scene" aria-label="معاينة ملعب كرة قدم ثلاثي الأبعاد"></div>
+<div class="panel"><div class="tag" dir="ltr">UOT CAMPUS / RODY</div><h1>معاينة الملعب الرئيسي</h1><p>تصور رياضي فني مستوحى من الصور، مستقل عن الخريطة الحالية وغير مطابق للأبعاد والمواقع الواقعية.</p></div>
+<div class="hint">اسحب للدوران • عجلة الماوس أو إصبعان للتقريب</div>
+<div class="controls"><button id="walk" class="active">من أرض الملعب</button><button id="wide">لقطة عامة</button><button id="light">إضاءة مسائية</button></div>
+<div id="status" class="status">جاري تحميل المعاينة…</div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+const holder=document.getElementById('scene'), status=document.getElementById('status');
+const rng=(()=>{let n=19823;return()=>((n=(1664525*n+1013904223)>>>0)/4294967296)})();
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x9ec9e8);scene.fog=new THREE.Fog(0xb2c9da,75,200);
+const camera=new THREE.PerspectiveCamera(59,innerWidth/innerHeight,.1,250);
+let renderer;try{renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});}catch(e){status.textContent='هذا الجهاز لا يدعم عرض WebGL ثلاثي الأبعاد.';throw e;}
+renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.6));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.1;holder.appendChild(renderer.domElement);
+const hemi=new THREE.HemisphereLight(0xd8edff,0x786a42,2.0);scene.add(hemi);
+const sun=new THREE.DirectionalLight(0xffe4b6,2.9);sun.position.set(-40,55,24);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-65,right:65,top:65,bottom:-65,near:1,far:160});sun.shadow.bias=-0.00025;scene.add(sun);
+const material=(c,r=.84)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
+const concrete=material(0xd1c8b4), white=material(0xf5f3e7), metal=material(0x586d68), trunk=material(0x77644a), wall=material(0xc6c1af), glass=material(0x56717c,.42);
+function box(w,h,d,x,y,z,mat,cast=false){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);m.castShadow=cast;m.receiveShadow=true;scene.add(m);return m;}
+function texture(){const c=document.createElement('canvas');c.width=c.height=512;const g=c.getContext('2d');g.fillStyle='#978c59';g.fillRect(0,0,512,512);
+for(let i=0;i<1400;i++){const x=rng()*512,y=rng()*512,r=3+rng()*29,gr=g.createRadialGradient(x,y,0,x,y,r);gr.addColorStop(0,['#6b855277','#c6b67988','#8c795177','#a2ac6e66'][Math.floor(rng()*4)]);gr.addColorStop(1,'#99996600');g.fillStyle=gr;g.fillRect(x-r,y-r,r*2,r*2);}
+for(let i=0;i<44000;i++){let x=rng()*512,y=rng()*512;g.fillStyle=['#7e9159','#b2a66d','#6e7951','#c7b981'][i%4];g.globalAlpha=.20+rng()*.35;g.fillRect(x,y,.6+rng()*1.4,1+rng()*3.1);}g.globalAlpha=1;const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(12,8);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t;}
+const floor=box(160,.25,125,0,-.2,0,concrete);
+const grass=new THREE.Mesh(new THREE.PlaneGeometry(83,53),new THREE.MeshStandardMaterial({map:texture(),roughness:1}));grass.rotation.x=-Math.PI/2;grass.position.y=.005;grass.receiveShadow=true;scene.add(grass);
+const marking=new THREE.MeshBasicMaterial({color:0xf2e8bb,transparent:true,opacity:.82});
+function line(x,z,w,d){box(w,.016,d,x,.019,z,marking);}
+const W=76,D=46;line(0,-D/2,W,.105);line(0,D/2,W,.105);line(-W/2,0,.105,D);line(W/2,0,.105,D);line(0,0,.105,D);
+function ring(x,z,r,start=0,end=2*Math.PI){const m=new THREE.Mesh(new THREE.RingGeometry(r-.053,r+.053,96,1,start,end-start),marking);m.rotation.x=-Math.PI/2;m.position.set(x,.027,z);scene.add(m);}
+ring(0,0,7.8);box(.25,.021,.25,0,.024,0,marking);
+for(const side of [-1,1]){const edge=side*W/2;for(const [depth,width] of [[12,29],[4.3,11.4]]){line(edge-side*depth/2,-width/2,depth,.1);line(edge-side*depth/2,width/2,depth,.1);line(edge-side*depth,0,.1,width);}box(.22,.025,.22,edge-side*8.5,.026,0,marking);}
+function rod(a,b,r,mat){const av=new THREE.Vector3(...a),bv=new THREE.Vector3(...b);const v=bv.clone().sub(av);const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,v.length(),8),mat);m.position.copy(av.add(bv).multiplyScalar(.5));m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),v.normalize());m.castShadow=r>.03;scene.add(m);return m;}
+for(const side of [-1,1]){const x=side*W/2,back=x+side*2.2,h=2.2,z=3.4;rod([x,0,-z],[x,h,-z],.07,white);rod([x,0,z],[x,h,z],.07,white);rod([x,h,-z],[x,h,z],.07,white);rod([x,h,-z],[back,h,-z],.04,white);rod([x,h,z],[back,h,z],.04,white);
+const points=[];function seg(a,b){points.push(...a,...b);}for(let i=0;i<=26;i++){const zz=-z+2*z*i/26;seg([back,0,zz],[back,h,zz]);seg([x,h,zz],[back,h,zz]);}for(let i=0;i<=9;i++){const yy=h*i/9;seg([back,yy,-z],[back,yy,z]);for(const sign of [-1,1])seg([x,yy,sign*z],[back,yy,sign*z]);}const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(points,3));scene.add(new THREE.LineSegments(geo,new THREE.LineBasicMaterial({color:0xe7e7d0,transparent:true,opacity:.55})));}
+// Decorative low boundary of the illustrative sports environment, not a site map.
+for(const s of [-1,1]){box(88,.35,.8,0,.18,s*28,concrete);for(let x=-42;x<=42;x+=4)rod([x,.2,s*28],[x,3.0,s*28],.035,metal);rod([-42,3,s*28],[42,3,s*28],.035,metal);}
+const foliage=[0x4d7546,0x607d43,0x42663e,0x77934d].map(c=>material(c));const crownGeo=new THREE.IcosahedronGeometry(1,1);
+function tree(x,z,scale){const h=3.2*scale;rod([x,0,z],[x,h,z],.19*scale,trunk);for(let j=0;j<8;j++){let a=j*2.4,rr=1.15*scale;const m=new THREE.Mesh(crownGeo,foliage[j%foliage.length]);m.position.set(x+Math.cos(a)*rr,h+(rng()-.2)*scale,z+Math.sin(a)*rr);m.scale.set(1.5*scale,1.55*scale,1.3*scale);m.castShadow=true;m.receiveShadow=true;scene.add(m);}}
+function palm(x,z,h){rod([x,0,z],[x+.2,h,z],.2,trunk);for(let j=0;j<11;j++){const a=j*Math.PI*2/11;const pts=[];for(let k=0;k<=10;k++){let t=k/10;pts.push(new THREE.Vector3(x+.2+Math.cos(a)*t*3,h+Math.sin(t*Math.PI)*1.2-t*.75,z+Math.sin(a)*t*3));}const curve=new THREE.CatmullRomCurve3(pts);const m=new THREE.Mesh(new THREE.TubeGeometry(curve,10,.09,5,false),foliage[j%4]);m.castShadow=true;scene.add(m);for(let k=3;k<9;k++){const t=k/10,c=pts[k];for(const sign of [-1,1]){const dx=Math.cos(a+sign*.65)*(.9*(1-t)+.18),dz=Math.sin(a+sign*.65)*(.9*(1-t)+.18);rod([c.x,c.y,c.z],[c.x+dx,c.y-.2,c.z+dz],.03,foliage[j%4]);}}}}
+for(let i=0;i<15;i++){const x=-50+i*7.3;tree(x,-35-rng()*3,.9+rng()*.55);if(i%3===0)palm(x+2,36+rng()*2,6+rng()*2);else tree(x,35+rng()*3,.7+rng()*.4);}
+// Generic soft architectural backdrop; intentionally fictional and non-navigable.
+for(let i=0;i<6;i++){const x=-53+i*21;const z=-52-rng()*4;const h=10+rng()*8;box(17,h,8,x,h/2,z,wall);box(17.6,.45,8.6,x,h+.2,z,concrete);for(let f=1;f<h-1;f+=2.8){for(let j=-2;j<=2;j++){box(1.75,1.28,.10,x+j*2.8,f,z+4.055,glass);}}}
+const target=new THREE.Vector3(0,1,0);let yaw=-.85,pitch=.15,distance=31,night=false;function apply(){const cy=Math.cos(pitch);camera.position.set(target.x+distance*cy*Math.sin(yaw),target.y+distance*Math.sin(pitch),target.z+distance*cy*Math.cos(yaw));camera.lookAt(target);}
+function view(wide){distance=wide?79:34;pitch=wide?.55:.12;yaw=wide?-.9:-1.22;target.set(0,wide?0:0.9,0);document.getElementById('walk').classList.toggle('active',!wide);document.getElementById('wide').classList.toggle('active',wide);apply();}
+document.getElementById('walk').onclick=()=>view(false);document.getElementById('wide').onclick=()=>view(true);
+document.getElementById('light').onclick=()=>{night=!night;scene.background.set(night?0x354665:0x9ec9e8);scene.fog.color.set(night?0x354665:0xb2c9da);sun.intensity=night?1.1:2.9;sun.color.set(night?0xffa674:0xffe4b6);hemi.intensity=night?1.35:2;document.getElementById('light').textContent=night?'إضاءة نهارية':'إضاءة مسائية';};
+const pointers=new Map();let startDist=0;holder.addEventListener('pointerdown',e=>{holder.setPointerCapture(e.pointerId);pointers.set(e.pointerId,[e.clientX,e.clientY]);if(pointers.size===2){const [a,b]=[...pointers.values()];startDist=Math.hypot(a[0]-b[0],a[1]-b[1]);}});
+holder.addEventListener('pointermove',e=>{const p=pointers.get(e.pointerId);if(!p)return;const dx=e.clientX-p[0],dy=e.clientY-p[1];pointers.set(e.pointerId,[e.clientX,e.clientY]);if(pointers.size===2){const[a,b]=[...pointers.values()];const d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(startDist>0&&d>0)distance=THREE.MathUtils.clamp(distance*startDist/d,9,115);startDist=d;}else{yaw-=dx*.005;pitch=THREE.MathUtils.clamp(pitch+dy*.004,.025,1.25);}apply();});
+function end(e){pointers.delete(e.pointerId);startDist=0;}holder.addEventListener('pointerup',end);holder.addEventListener('pointercancel',end);holder.addEventListener('wheel',e=>{e.preventDefault();distance=THREE.MathUtils.clamp(distance*Math.exp(e.deltaY*.001),9,115);apply();},{passive:false});
+window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+view(false);status.hidden=true;function frame(){requestAnimationFrame(frame);renderer.render(scene,camera);}frame();
+</script></body></html>
