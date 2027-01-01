@@ -163,7 +163,7 @@ function moveBetweenZones(lastX){
   objective()
 }
 function setLoungeWatch(mode){
- const next=(mode==='seat'||mode==='full')&&!!loungeSeatId&&loungeSeatId!==LECTURER&&!dialog?mode:null
+ const next=(mode==='seat'||mode==='full')&&!!loungeSeatId&&!dialog?mode:null
  if(next===loungeWatching)return
  loungeWatching=next;document.body.classList.toggle('lounge-watch',!!next);document.body.classList.toggle('lounge-full',next==='full');clearKeys()
  smartScreen?.setViewer(next)
@@ -485,7 +485,8 @@ function hud(){
     const button=$('use')
     const classroom=smartClass();smartScreen?.updateClass(classroom);$('smartOpen').hidden=!classroom
     $('smartOpenLabel').textContent=smartScreen?.hasShared?'🖥 مشاهدة العرض المشترك':'🖥 شاشة ذكية'
-    $('loungeWatch').hidden=$('loungeFullWatch').hidden=!loungeSeatId||loungeSeatId===LECTURER;
+    $('loungeWatch').hidden=$('loungeFullWatch').hidden=!loungeSeatId;
+    $('loungeWatchLabel').textContent=loungeSeatId===LECTURER?'إخفاء الأزرار':'مشاهدة من المقعد';
     $('loungeShare').hidden=loungeSeatId!==LECTURER||!multiplayer?.connected;$('loungeShareLabel').textContent=loungeStream?.sharing?(loungeStream.sharingAudio?'إيقاف العرض · 🔊':'إيقاف العرض · بدون صوت'):'مشاركة شاشة المحاضر'
     if(button.hidden===!!action)button.hidden=!action
     if(action&&button.lastElementChild.textContent!==action.label)button.lastElementChild.textContent=action.label
@@ -774,9 +775,10 @@ function inputs(){
       else if(!e.repeat&&(c==='Digit9'||c==='Numpad9')){e.preventDefault();setLoungeWatch(loungeWatching==='full'?'seat':'full')}
       else if(!e.repeat&&c==='KeyR'&&loungeWatching==='full'){e.preventDefault();smartScreen?.rotateViewer()}
       else if(!e.repeat&&c==='Digit7'){e.preventDefault();smartScreen?.toggleWorldSound()}
+      else if(!e.repeat&&(c==='Digit8'||c==='Numpad8')&&loungeSeatId===LECTURER&&loungeStream?.sharing){e.preventDefault();toggleLectureShare()}
       return
     }
-    if(!dialog&&active&&!e.repeat&&loungeSeatId&&loungeSeatId!==LECTURER){if(c==='KeyH'){e.preventDefault();setLoungeWatch('seat');return}if(c==='Digit9'||c==='Numpad9'){e.preventDefault();setLoungeWatch('full');return}}
+    if(!dialog&&active&&!e.repeat&&loungeSeatId){if(c==='KeyH'){e.preventDefault();setLoungeWatch('seat');return}if(c==='Digit9'||c==='Numpad9'){e.preventDefault();setLoungeWatch('full');return}}
     const trigger=id=>{e.preventDefault();return clickShortcut(document,id)}
     if(!dialog&&active&&football?.active){
       const footballButton=footballShortcutButtons[c]
