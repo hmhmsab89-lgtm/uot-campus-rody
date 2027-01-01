@@ -460,6 +460,8 @@ function socialGesture(kind){
 }
 function hud(){
   const p=player,target=goal
+  if(multiplayer?.connected){$('kitBar').hidden=false;$('held').textContent='الحقيبة';$('gear').setAttribute('aria-label','حقيبة الطالب')}
+  else $('kitBar').hidden=!registration.gearCount
   if(p.yaw!==lastHead){
     heading(p.yaw);lastHead=p.yaw
   }
@@ -776,7 +778,7 @@ function inputs(){
     if(!dialog&&active&&football?.active){
       const footballButton=footballShortcutButtons[c]
       if(footballButton){e.preventDefault();if(!e.repeat)clickShortcut(document,footballButton);return}
-      if(c==='KeyT'||c==='KeyC'){e.preventDefault();return}if(['KeyN','KeyL','KeyB','KeyM','KeyK','KeyY','KeyX','KeyZ'].includes(c))return}
+      if(c==='KeyT'||c==='KeyC'||c==='KeyQ'){e.preventDefault();return}if(['KeyN','KeyL','KeyB','KeyM','KeyK','KeyY','KeyX','KeyZ'].includes(c))return}
     if(dialog==='droneFlight'){if(c==='Escape'){e.preventDefault();markerFlight?.close()}return}
     if(dialog==='livePianoPanel'){if(c==='Escape'){e.preventDefault();closePanel(false)}else if(!e.repeat&&instrumentShortcutButtons[c])trigger(instrumentShortcutButtons[c]);return}
     if(dialog==='onlinePanel'){
@@ -800,12 +802,14 @@ function inputs(){
       if(c==='KeyR'||c==='Enter'||c==='Space'){e.preventDefault();respawn()}
       return
     }
+    if(dialog==='studentBag'){if(c==='Escape'||c==='KeyQ'){e.preventDefault();closePanel()}return}
     if(dialog==='whisper'||dialog==='satchel'){
       if(c==='Escape'||(dialog==='satchel'&&c==='KeyQ')){e.preventDefault();closePanel()}
       return
     }
     if(dialog==='desk'||pranks.game.ending)return
     if(!dialog&&!e.repeat){
+      if(active&&multiplayer?.connected&&c==='KeyQ'){e.preventDefault();showPanel('studentBag');return}
       if(!active&&c==='Enter'){e.preventDefault();play(true);return}
       if(!active&&c==='KeyI'){e.preventDefault();multiplayer?.leave();play(true,false);return}
       if(walkShortcutButtons[c]){trigger(walkShortcutButtons[c]);return}
@@ -948,6 +952,11 @@ async function init(){
     obstacles:()=>indoor()?inside.floor(floor).obstacles:[...blocks,...movingDoor,...traffic.cars],
     show:showPanel,close:closePanel,onOut:roadAccident
   })
+  const originalBag=$('gear').onclick
+  $('gear').onclick=()=>{if(active&&!dialog&&multiplayer?.connected&&!football?.active)showPanel('studentBag');else originalBag?.()}
+  $('studentBagPhone').onclick=()=>{closePanel(false);phone?.open()}
+  $('studentBagWallet').onclick=()=>{closePanel(false);openDesk('wallet')}
+  $('studentBagMap').onclick=()=>{closePanel(false);showPanel('mapScreen')}
   onlineDucks=createDucks(scene,{painting:true})
   $('onlineDuckPaint').onclick=onlineDuckAction
   $('colorPrank').onclick=()=>{

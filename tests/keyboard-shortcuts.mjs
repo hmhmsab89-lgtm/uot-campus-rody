@@ -21,3 +21,11 @@ assert(main.includes('if(footballButton){e.preventDefault();if(!e.repeat)clickSh
 buttons.get('footballBlue').disabled=true;assert(!clickShortcut(doc,'footballBlue'))
 buttons.get('footballRestart').hidden=true;assert(!clickShortcut(doc,'footballRestart'))
 console.log('PASS: all visible keyboard shortcuts reference controls, hidden controls ignored, playable vehicles removed, ambient traffic remains')
+
+assert(html.includes('id="studentBag"'))
+assert(main.includes("active&&multiplayer?.connected&&c==='KeyQ'"))
+assert(main.includes("if(dialog==='studentBag'){if(c==='Escape'||c==='KeyQ')"))
+assert(main.includes("if(active&&!dialog&&multiplayer?.connected&&!football?.active)showPanel('studentBag')"))
+const studentBag=html.split('id="studentBag"')[1].split('id="satchel"')[0]
+for(const id of ['studentBagPhone','studentBagWallet','studentBagMap'])assert(studentBag.includes(id))
+console.log('PASS: Q opens and closes online student bag, with study tools and noncombat controls')
